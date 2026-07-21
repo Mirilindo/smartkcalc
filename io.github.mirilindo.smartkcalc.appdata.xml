@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component type="desktop-application">
+  <id>io.github.mirilindo.smartkcalc.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <name>SmartKCalc</name>
+  <summary>Scientific calculator with a rearranged, color-coded keypad</summary>
+  <developer id="io.github.mirilindo">
+    <name translate="no">mirilindo</name>
+  </developer>
+  <description>
+    <p>
+      SmartKCalc is a community fork of KDE's KCalc, offering the same scientific,
+      statistical and logical calculator functionality, with two differences:
+    </p>
+    <ul>
+      <li>The Simple mode keypad has been rearranged for a more familiar layout
+      (parentheses, clear, and result keys repositioned; consistent column and row spacing).</li>
+      <li>Buttons are color-coded by role (clear/result, operators, basic functions,
+      advanced/scientific functions) so keys are easier to tell apart at a glance.
+      Every color is independently configurable in Settings &gt; Colors.</li>
+    </ul>
+    <p>
+      All calculator functionality (arithmetic, trigonometry, logic operations, statistics,
+      numeral systems) is unchanged from upstream KCalc.
+    </p>
+  </description>
+  <url type="homepage">https://github.com/mirilindo/smartkcalc</url>
+  <url type="bugtracker">https://github.com/mirilindo/smartkcalc/issues</url>
+  <url type="vcs-browser">https://github.com/mirilindo/smartkcalc</url>
+  <provides>
+    <binary>smartkcalc</binary>
+  </provides>
+  <launchable type="desktop-id">io.github.mirilindo.smartkcalc.desktop</launchable>
+  <releases>
+    <release version="0.1.0" date="2026-07-21">
+      <description>
+        <p>First SmartKCalc release: rearranged Simple mode keypad, color-coded buttons,
+        configurable per-role colors in Settings &gt; Colors.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

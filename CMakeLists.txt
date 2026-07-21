@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
 
-# KDE Application Version, managed by release script
-set (RELEASE_SERVICE_VERSION_MAJOR "26")
-set (RELEASE_SERVICE_VERSION_MINOR "11")
-set (RELEASE_SERVICE_VERSION_MICRO "70")
+# SmartKCalc's own version, independent of upstream KCalc's release train
+set (RELEASE_SERVICE_VERSION_MAJOR "0")
+set (RELEASE_SERVICE_VERSION_MINOR "1")
+set (RELEASE_SERVICE_VERSION_MICRO "0")
 set (RELEASE_SERVICE_VERSION "${RELEASE_SERVICE_VERSION_MAJOR}.${RELEASE_SERVICE_VERSION_MINOR}.${RELEASE_SERVICE_VERSION_MICRO}")
-project(kcalc VERSION ${RELEASE_SERVICE_VERSION})
+project(smartkcalc VERSION ${RELEASE_SERVICE_VERSION})
 
 set(QT_MIN_VERSION "6.5.0")
 set(KF_MIN_VERSION "6.0.0")
@@ -30,7 +30,7 @@ file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h *.c)
 kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
 
 ## Generate header with version number
-ecm_setup_version(${RELEASE_SERVICE_VERSION} VARIABLE_PREFIX KCALC
+ecm_setup_version(${RELEASE_SERVICE_VERSION} VARIABLE_PREFIX SMARTKCALC
                   VERSION_HEADER "${CMAKE_CURRENT_BINARY_DIR}/kcalc_version.h"
 )
 
@@ -63,9 +63,9 @@ set (CMAKE_MODULE_PATH "${CMAKE_MODULE_PATH}" ${CMAKE_SOURCE_DIR}/cmake/modules)
 ecm_set_disabled_deprecation_versions(QT 6.9.0  KF 6.27.0)
 add_definitions(-DQT_NO_CONTEXTLESS_CONNECT)
 add_subdirectory(knumber)
-add_executable(kcalc)
+add_executable(smartkcalc)
 
-target_sources(kcalc PRIVATE
+target_sources(smartkcalc PRIVATE
    kcalc.cpp 
    kcalc_bitbutton.cpp
    kcalc_bitset.cpp
@@ -108,20 +108,20 @@ target_sources(kcalc PRIVATE
 if(CMAKE_BUILD_TYPE MATCHES "Release")
    add_definitions(-DQT_NO_DEBUG_OUTPUT)
 endif()
-ecm_qt_declare_logging_category(kcalc HEADER kcalc_debug.h IDENTIFIER KCALC_LOG CATEGORY_NAME org.kde.kcalc)
+ecm_qt_declare_logging_category(smartkcalc HEADER kcalc_debug.h IDENTIFIER KCALC_LOG CATEGORY_NAME io.github.mirilindo.smartkcalc)
 
-ki18n_wrap_ui(kcalc
+ki18n_wrap_ui(smartkcalc
    kcalc.ui
    constants.ui
    colors.ui
    fonts.ui
    general.ui)
 
-kconfig_add_kcfg_files(kcalc kcalc_settings.kcfgc )
+kconfig_add_kcfg_files(smartkcalc kcalc_settings.kcfgc )
 
 # Sets the icon on Windows and OSX
 file(GLOB ICONS_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png")
-ecm_add_app_icon(kcalc ICONS ${ICONS_SRCS})
+ecm_add_app_icon(smartkcalc ICONS ${ICONS_SRCS})
 
 # Conditionally install icons for Linux as they may not be provided by the user theme
 option(INSTALL_ICONS "Install icons" OFF)
@@ -131,7 +131,7 @@ if (INSTALL_ICONS)
 endif()
 
 
-target_link_libraries(kcalc
+target_link_libraries(smartkcalc
     Qt6::Core
     Qt6::Widgets
     KF6::ColorScheme
@@ -146,19 +146,18 @@ target_link_libraries(kcalc
     knumber
 )
 
-set_target_properties(kcalc PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in)
+set_target_properties(smartkcalc PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in)
 
-install(TARGETS kcalc  ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} )
+install(TARGETS smartkcalc  ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} )
 
 ########### install files ###############
 
-install( PROGRAMS org.kde.kcalc.desktop  DESTINATION ${KDE_INSTALL_APPDIR})
-install( FILES org.kde.kcalc.appdata.xml   DESTINATION ${KDE_INSTALL_METAINFODIR})
+install( PROGRAMS io.github.mirilindo.smartkcalc.desktop  DESTINATION ${KDE_INSTALL_APPDIR})
+install( FILES io.github.mirilindo.smartkcalc.appdata.xml   DESTINATION ${KDE_INSTALL_METAINFODIR})
 install( FILES kcalc.kcfg  DESTINATION ${KDE_INSTALL_KCFGDIR})
-install( FILES kcalcrc.upd  DESTINATION ${KDE_INSTALL_DATADIR}/kconf_update)
 install( DIRECTORY DESTINATION "${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel" )
 install(
-    CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink \"${KDE_INSTALL_FULL_APPDIR}/org.kde.kcalc.desktop\" \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel/org.kde.kcalc.desktop\")"
+    CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink \"${KDE_INSTALL_FULL_APPDIR}/io.github.mirilindo.smartkcalc.desktop\" \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel/io.github.mirilindo.smartkcalc.desktop\")"
 )
 
 if(BUILD_TESTING)

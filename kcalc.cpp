@@ -1853,7 +1853,6 @@ void KCalculator::slotSetSimpleMode()
     pbFactorial->hide();
     pbSquare->hide();
     pbPower->hide();
-    pbSqrt->hide();
     pbEE->hide();
 
     // delete the constant menu since it doesn't fit
@@ -1904,7 +1903,6 @@ void KCalculator::slotSetScienceMode()
     pbFactorial->show();
     pbSquare->show();
     pbPower->show();
-    pbSqrt->show();
     pbEE->show();
 
     // show or hide some groups of buttons
@@ -1962,7 +1960,6 @@ void KCalculator::slotSetStatisticMode()
     pbFactorial->show();
     pbSquare->show();
     pbPower->show();
-    pbSqrt->show();
     pbEE->show();
 
     // show or hide some groups of buttons
@@ -2021,7 +2018,6 @@ void KCalculator::slotSetNumeralMode()
     pbFactorial->show();
     pbSquare->show();
     pbPower->show();
-    pbSqrt->show();
     pbEE->show();
 
     // show or hide some groups of buttons
@@ -2093,6 +2089,12 @@ void KCalculator::showMemButtons(bool toggled)
         pbClear->show();
         pbAllClear->show();
     }
+
+    // rightPad has 3 button columns when the memory column is shown, only 2 otherwise;
+    // scale its width stretch accordingly so its columns stay the same width as numericPad's
+    QSizePolicy rightPadPolicy = rightPad->sizePolicy();
+    rightPadPolicy.setHorizontalStretch(toggled ? 3 : 2);
+    rightPad->setSizePolicy(rightPadPolicy);
 }
 
 //------------------------------------------------------------------------------
@@ -2532,110 +2534,65 @@ int KCalculator::loadConstants(const QString &filePath)
 //------------------------------------------------------------------------------
 void KCalculator::setColors()
 {
-    KColorScheme schemeFonts(QPalette::Active, KColorScheme::Button);
-
     calc_display->changeSettings();
     calc_history->changeSettings();
 
-    const QColor numFontColor(KCalcSettings::followSystemTheme() ? schemeFonts.foreground().color() : KCalcSettings::numberFontsColor());
-    for (int i = 0; i < 10; ++i) {
-        qobject_cast<KCalcButton *>((m_numButtonGroup->button(i)))->setTextColor(numFontColor);
-    }
-
-    const QColor funcFontColor(KCalcSettings::followSystemTheme() ? schemeFonts.foreground().color() : KCalcSettings::functionFontsColor());
-    for (QAbstractButton *btn : std::as_const(m_functionButtonList)) {
-        qobject_cast<KCalcButton *>(btn)->setTextColor(funcFontColor);
-    }
-
-    const QColor statFontColor(KCalcSettings::followSystemTheme() ? schemeFonts.foreground().color() : KCalcSettings::statFontsColor());
-    for (QAbstractButton *btn : std::as_const(m_statButtons)) {
-        qobject_cast<KCalcButton *>(btn)->setTextColor(statFontColor);
-    }
-
-    const QColor hexFontColor(KCalcSettings::followSystemTheme() ? schemeFonts.foreground().color() : KCalcSettings::hexFontsColor());
-    for (int i = 10; i < 16; ++i) {
-        qobject_cast<KCalcButton *>((m_numButtonGroup->button(i)))->setTextColor(hexFontColor);
-    }
-
-    const QColor memFontColor(KCalcSettings::followSystemTheme() ? schemeFonts.foreground().color() : KCalcSettings::memoryFontsColor());
-    for (QAbstractButton *btn : std::as_const(m_memButtonList)) {
-        qobject_cast<KCalcButton *>(btn)->setTextColor(memFontColor);
-    }
-
-    const QColor opFontColor(KCalcSettings::followSystemTheme() ? schemeFonts.foreground().color() : KCalcSettings::operationFontsColor());
-    for (QAbstractButton *btn : std::as_const(m_operationButtonList)) {
-        qobject_cast<KCalcButton *>(btn)->setTextColor(opFontColor);
-    }
-
-    const QColor coFontColor(KCalcSettings::followSystemTheme() ? schemeFonts.foreground().color() : KCalcSettings::constantsFontsColor());
-    for (QAbstractButton *btn : std::as_const(m_constButtons)) {
-        qobject_cast<KCalcButton *>(btn)->setTextColor(coFontColor);
-    }
-
     const QString sheet = QStringLiteral("QPushButton { background-color: %1 }");
 
-    const QColor numPal(KCalcSettings::numberButtonsColor());
-    for (int i = 0; i < 10; ++i) {
-        if (KCalcSettings::followSystemTheme()) {
-            (m_numButtonGroup->button(i))->setStyleSheet(QStringLiteral(""));
-        } else {
-            (m_numButtonGroup->button(i))->setStyleSheet(sheet.arg(numPal.name()));
+    auto applyColor = [&](const QColor &color, const QList<QAbstractButton *> &buttons) {
+        const QString css = sheet.arg(color.name());
+        for (QAbstractButton *btn : buttons) {
+            btn->setStyleSheet(css);
         }
-    }
+    };
 
-    const QColor funcPal(KCalcSettings::functionButtonsColor());
-    for (QAbstractButton *btn : std::as_const(m_functionButtonList)) {
-        if (KCalcSettings::followSystemTheme()) {
-            btn->setStyleSheet(QStringLiteral(""));
-        } else {
-            btn->setStyleSheet(sheet.arg(funcPal.name()));
+    // Some roles (constants, digits, comma) default to matching the theme's own
+    // button color rather than a deliberate fixed hue. A "background-color"
+    // stylesheet override renders visibly different from a genuinely unstyled
+    // button even when the color value matches (native buttons use gradients/
+    // hover effects a flat override can't reproduce), so leave those buttons
+    // untouched (empty stylesheet) unless the user actually picked a different
+    // color in Settings (checked via isDefault(), not by recomputing the theme
+    // color -- that default is computed once at startup and may no longer match
+    // a color recomputed later, even with identical code, since the active
+    // style/palette can differ between the two points in time).
+    auto applyThemableColor = [&](KConfigSkeletonItem *item, const QColor &color, const QList<QAbstractButton *> &buttons) {
+        const QString css = item->isDefault() ? QString() : sheet.arg(color.name());
+        for (QAbstractButton *btn : buttons) {
+            btn->setStyleSheet(css);
         }
-    }
+    };
 
-    const QColor statPal(KCalcSettings::statButtonsColor());
-    for (QAbstractButton *btn : std::as_const(m_statButtons)) {
-        if (KCalcSettings::followSystemTheme()) {
-            btn->setStyleSheet(QStringLiteral(""));
-        } else {
-            btn->setStyleSheet(sheet.arg(statPal.name()));
-        }
-    }
+    // fork color scheme: color-code buttons by role, each role independently
+    // configurable in Settings > Colors (these roles instead of KCalc's original
+    // seven, since several of those no longer map to a distinct visual group here).
+    // Always applied, independent of "Follow system theme" (that toggle only
+    // affects the LCD display colors below) -- differentiating keys by color is
+    // this fork's whole point, not an opt-in extra.
+    applyThemableColor(KCalcSettings::self()->constantsButtonsColorItem(), KCalcSettings::constantsButtonsColor(), m_constButtons);
+    applyColor(KCalcSettings::clearButtonsColor(), {pbAllClear, pbClear});
+    applyColor(KCalcSettings::resultButtonsColor(), {pbEqual});
+    applyColor(KCalcSettings::plusMinusButtonsColor(), {pbPlus, pbMinus});
+    applyColor(KCalcSettings::mulDivButtonsColor(), {pbMultiplication, pbDivision});
+    applyColor(KCalcSettings::percentSqrtButtonsColor(), {pbPercent, pbSqrt});
+    applyColor(KCalcSettings::signParenButtonsColor(), {pbPlusMinus, pbParenOpen, pbParenClose});
 
-    const QColor hexPal(KCalcSettings::hexButtonsColor());
+    QList<QAbstractButton *> advancedButtons = m_scientificButtons + m_statButtons + m_logicButtons;
+    advancedButtons += {pbShift, pbBackspace, pbMemStore, pbMemClear, pbMemPlusMinus, pbMemRecall, pbMod, pbReci, pbFactorial, pbSquare, pbPower, pbEE};
     for (int i = 10; i < 16; ++i) {
-        if (KCalcSettings::followSystemTheme()) {
-            (m_numButtonGroup->button(i))->setStyleSheet(QStringLiteral(""));
-        } else {
-            (m_numButtonGroup->button(i))->setStyleSheet(sheet.arg(hexPal.name()));
-        }
+        advancedButtons += m_numButtonGroup->button(i);
     }
+    applyColor(KCalcSettings::advancedButtonsColor(), advancedButtons);
 
-    const QColor memPal(KCalcSettings::memoryButtonsColor());
-    for (QAbstractButton *btn : std::as_const(m_memButtonList)) {
-        if (KCalcSettings::followSystemTheme()) {
-            btn->setStyleSheet(QStringLiteral(""));
-        } else {
-            btn->setStyleSheet(sheet.arg(memPal.name()));
-        }
+    // digits and the decimal separator are left unstyled by default (their color
+    // entries default to the theme's own button color), but are still individually
+    // configurable for anyone who wants to color-code them too
+    QList<QAbstractButton *> digitButtons;
+    for (int i = 0; i < 10; ++i) {
+        digitButtons += m_numButtonGroup->button(i);
     }
-
-    const QColor opPal(KCalcSettings::operationButtonsColor());
-    for (QAbstractButton *btn : std::as_const(m_operationButtonList)) {
-        if (KCalcSettings::followSystemTheme()) {
-            btn->setStyleSheet(QStringLiteral(""));
-        } else {
-            btn->setStyleSheet(sheet.arg(opPal.name()));
-        }
-    }
-
-    const QColor coPal(KCalcSettings::constantsButtonsColor());
-    for (QAbstractButton *btn : std::as_const(m_constButtons)) {
-        if (KCalcSettings::followSystemTheme()) {
-            btn->setStyleSheet(QStringLiteral(""));
-        } else {
-            btn->setStyleSheet(sheet.arg(coPal.name()));
-        }
-    }
+    applyThemableColor(KCalcSettings::self()->numberButtonsColorItem(), KCalcSettings::numberButtonsColor(), digitButtons);
+    applyThemableColor(KCalcSettings::self()->commaButtonsColorItem(), KCalcSettings::commaButtonsColor(), {pbPeriod});
 }
 
 //------------------------------------------------------------------------------
@@ -2968,21 +2925,26 @@ int main(int argc, char *argv[])
 
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("kcalc"));
 
-    KAboutData aboutData(QStringLiteral("kcalc"),
-                         i18n("KCalc"),
-                         QStringLiteral(KCALC_VERSION_STRING),
-                         i18n("KDE Calculator"),
+    KAboutData aboutData(QStringLiteral("smartkcalc"),
+                         i18n("SmartKCalc"),
+                         QStringLiteral(SMARTKCALC_VERSION_STRING),
+                         i18n("Scientific Calculator (community fork of KDE's KCalc)"),
                          KAboutLicense::GPL,
-                         i18n("Copyright © 2008-2013, Evan Teran\n"
+                         i18n("Copyright © 2026, mirilindo (SmartKCalc fork: keypad layout and colors)\n"
+                              "Copyright © 2008-2013, Evan Teran\n"
                               "Copyright © 2000-2026, The KDE Team\n"
                               "Copyright © 2003-2005, Klaus Niederkr"
                               "\xc3\xbc"
                               "ger\n"
                               "Copyright © 1996-2000, Bernd Johannes Wuebben"),
                          QString(),
-                         QStringLiteral("https://apps.kde.org/kcalc"));
+                         QStringLiteral("https://github.com/mirilindo/smartkcalc"));
     aboutData.addLicense(KAboutLicense::GPL_V3);
 
+    aboutData.addAuthor(i18n("mirilindo"),
+                        i18n("SmartKCalc fork (keypad layout and colors)"),
+                        QString(),
+                        QStringLiteral("https://github.com/mirilindo/smartkcalc"));
     // Klaus Niederkrueger
     aboutData.addAuthor(i18n("Gabriel Barrantes"), i18n("Maintainer"), QStringLiteral("gabriel.barrantes.dev@outlook.com"));
     aboutData.addAuthor(i18n("Klaus Niederkr"

@@ -3,29 +3,35 @@
 - SPDX-License-Identifier: CC0-1.0
 -->
 
-# <img src="logo.png" width="40"/> KCalc
+# <img src="logo.png" width="40"/> SmartKCalc
 
+Community fork of [KCalc](https://apps.kde.org/kcalc) (KDE's scientific calculator), with:
 
-[![KDE](https://img.shields.io/badge/KDE-Applications-blue)](https://apps.kde.org)
+- A rearranged Simple mode keypad (parentheses, clear, and result keys moved for a more
+  familiar layout; consistent column and row spacing).
+- Buttons color-coded by role (clear/result, operators, basic functions, advanced/scientific
+  functions), each color independently configurable in Settings > Colors.
 
-## Features
+All calculator functionality (arithmetic, trigonometry, logic operations, statistics, numeral
+systems) is unchanged from upstream KCalc. See [CLAUDE.md](CLAUDE.md) for the detailed list of
+changes and the reasoning behind them.
 
-KCalc has everything you would expect from a scientific calculator, plus:
+## Build
 
-- Trigonometric functions, logic operations and statistical calculations.
-- A results stack, which enables convenient recall of previous calculation results.
-- Precision is user-definable.
-- The display allows cut and paste of numbers.
-- The display colors and font are configurable, aiding usability.
-- The use of key-bindings makes it easy to use without a pointing device.
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/bin/smartkcalc
+```
 
-## Get KCalc
+## Credits
 
-<a href='https://flathub.org/apps/details/org.kde.kcalc'><img width='190px' alt='Download on Flathub' src='https://flathub.org/assets/badges/flathub-badge-en.svg'/></a>
-<a href='https://snapcraft.io/kcalc'><img width='190px' alt='Get it from the Snap Store' src='https://snapcraft.io/static/images/badges/en/snap-store-black.svg'/></a>
+SmartKCalc is a fork of KCalc, licensed GPL-2.0-or-later like the original. All credit for the
+calculator engine, scientific/statistical/logic functionality, and translations goes to the
+KCalc authors and the KDE community — see the in-app "About" dialog for the full author list.
+The keypad layout and color scheme in this fork are by [mirilindo](https://github.com/mirilindo).
 
-## Useful links
-* [Code repository](https://invent.kde.org/utilities/kcalc)
-* [Develop](https://develop.kde.org/docs/getting-started/building)
-* [Issues](https://bugs.kde.org/buglist.cgi?product=kcalc&resolution=---)
-* [Project home page](https://apps.kde.org/kcalc)
+## Links
+* [Code repository](https://github.com/mirilindo/smartkcalc)
+* [Issues](https://github.com/mirilindo/smartkcalc/issues)
+* [Upstream KCalc](https://apps.kde.org/kcalc) / [upstream repository](https://invent.kde.org/utilities/kcalc)

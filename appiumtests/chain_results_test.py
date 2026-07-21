@@ -18,7 +18,7 @@ class ChainResultTests(unittest.TestCase):
     def setUpClass(self):
         options = AppiumOptions()
         # The app capability may be a command line or a desktop file id.
-        options.set_capability("app", "org.kde.kcalc.desktop")
+        options.set_capability("app", "io.github.mirilindo.smartkcalc.desktop")
         # Boilerplate, always the same
         self.driver = webdriver.Remote(command_executor='http://127.0.0.1:4723', options=options)
         # Set a timeout for waiting to find elements. If elements cannot be found

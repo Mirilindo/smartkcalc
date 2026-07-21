@@ -4,3 +4,4 @@ ClassName=KCalcSettings
 Singleton=true
 Mutators=true
 UseEnumTypes=true
+ItemAccessors=true

@@ -6,7 +6,7 @@
   <include>QFontDatabase</include>
   <include>KColorScheme</include>
   <include>KLocalizedString</include>
-  <kcfgfile name="kcalcrc"/>
+  <kcfgfile name="smartkcalcrc"/>
   <group name="Colors">
     <entry name="FollowSystemTheme" type="Bool">
       <default>true</default>
@@ -22,65 +22,47 @@
       <code>defaultColor = schemeView.background().color();</code>
       <default code="true">defaultColor</default>
     </entry>
-    <entry name="NumberButtonsColor" type="Color">
-      <label>The color of number buttons.</label>
+    <entry name="ConstantsButtonsColor" type="Color">
+      <label>The color of constants buttons.</label>
       <code>KColorScheme schemeButtons(QPalette::Active, KColorScheme::Button);
             QColor defaultButtonColor = schemeButtons.background().color();</code>
       <default code="true">defaultButtonColor</default>
     </entry>
-    <entry name="FunctionButtonsColor" type="Color">
-      <label>The color of function buttons.</label>
+    <entry name="ClearButtonsColor" type="Color">
+      <label>The color of the clear buttons (AC, C).</label>
+      <default>#ff4949</default>
+    </entry>
+    <entry name="ResultButtonsColor" type="Color">
+      <label>The color of the result button (=).</label>
+      <default>#ff4949</default>
+    </entry>
+    <entry name="PlusMinusButtonsColor" type="Color">
+      <label>The color of the addition and subtraction buttons (+, -).</label>
+      <default>#99e6e6</default>
+    </entry>
+    <entry name="MulDivButtonsColor" type="Color">
+      <label>The color of the multiplication and division buttons (×, ÷).</label>
+      <default>#99e6e6</default>
+    </entry>
+    <entry name="PercentSqrtButtonsColor" type="Color">
+      <label>The color of the percent and square root buttons (%, √).</label>
+      <default>#8fee8f</default>
+    </entry>
+    <entry name="SignParenButtonsColor" type="Color">
+      <label>The color of the sign-change and parenthesis buttons (±, (, )).</label>
+      <default>#99ff99</default>
+    </entry>
+    <entry name="AdvancedButtonsColor" type="Color">
+      <label>The color of the scientific, statistic, logic, hex and memory buttons.</label>
+      <default>#ffa375</default>
+    </entry>
+    <entry name="NumberButtonsColor" type="Color">
+      <label>The color of the digit buttons (0-9). Unset (matches the theme) by default.</label>
       <default code="true">defaultButtonColor</default>
     </entry>
-    <entry name="StatButtonsColor" type="Color">
-      <label>The color of statistical buttons.</label>
+    <entry name="CommaButtonsColor" type="Color">
+      <label>The color of the decimal separator button. Unset (matches the theme) by default.</label>
       <default code="true">defaultButtonColor</default>
-    </entry>
-    <entry name="HexButtonsColor" type="Color">
-      <label>The color of hex buttons.</label>
-      <default code="true">defaultButtonColor</default>
-    </entry>
-    <entry name="MemoryButtonsColor" type="Color">
-      <label>The color of memory buttons.</label>
-      <default code="true">defaultButtonColor</default>
-    </entry>
-    <entry name="OperationButtonsColor" type="Color">
-      <label>The color of operation buttons.</label>
-      <default code="true">defaultButtonColor</default>
-    </entry>
-    <entry name="ConstantsButtonsColor" type="Color">
-      <label>The color of constants buttons.</label>
-      <default code="true">defaultButtonColor</default>
-    </entry>
-    <entry name="NumberFontsColor" type="Color">
-      <label>The color of number fonts.</label>
-      <code>KColorScheme schemeFonts(QPalette::Active, KColorScheme::Button);
-            QColor defaultFontColor = schemeFonts.foreground().color();</code>
-      <default code="true">defaultFontColor</default>
-    </entry>
-    <entry name="FunctionFontsColor" type="Color">
-      <label>The color of function fonts.</label>
-      <default code="true">defaultFontColor</default>
-    </entry>
-    <entry name="StatFontsColor" type="Color">
-      <label>The color of statistical fonts.</label>
-      <default code="true">defaultFontColor</default>
-    </entry>
-    <entry name="HexFontsColor" type="Color">
-      <label>The color of hex fonts.</label>
-      <default code="true">defaultFontColor</default>
-    </entry>
-    <entry name="MemoryFontsColor" type="Color">
-      <label>The color of memory fonts.</label>
-      <default code="true">defaultFontColor</default>
-    </entry>
-    <entry name="OperationFontsColor" type="Color">
-      <label>The color of operation font.</label>
-      <default code="true">defaultFontColor</default>
-    </entry>
-    <entry name="ConstantsFontsColor" type="Color">
-      <label>The color of constants fonts.</label>
-      <default code="true">defaultFontColor</default>
     </entry>
   </group>
   <group name="Font">
