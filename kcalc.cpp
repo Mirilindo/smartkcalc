@@ -2547,17 +2547,21 @@ void KCalculator::setColors()
     // model, and a button drawn that way no longer gets the style's frame, gradient or
     // hover/pressed feedback. Hence every key is painted here -- including the ones left
     // at their theme default, which would otherwise render as bare text on the window
-    // background -- and the hover/pressed states are restored explicitly below.
+    // background -- and the frame and hover/pressed states are restored explicitly below.
+    // The pseudo-state rules only override the background: Qt merges them with the base
+    // rule, so the frame and the radius carry over without being repeated.
     const QString sheet = QStringLiteral(
-        "QPushButton { background-color: %1; border: none; border-radius: %4px }"
+        "QPushButton { background-color: %1; border: 1px solid %5; border-radius: %4px }"
         "QPushButton:hover { background-color: %2 }"
         "QPushButton:pressed { background-color: %3 }"
         "QPushButton:disabled { color: palette(mid) }");
 
-    // Derived rather than configurable: one hue per role stays the thing the user picks,
-    // and the two feedback shades follow it automatically.
+    // All three shades are derived rather than configurable: one hue per role stays the
+    // single thing the user picks, and the frame and the two feedback shades follow it.
+    // Deriving the frame also keeps it sane for any color the user may pick later, light
+    // or dark, which a fixed frame color could not.
     auto cssFor = [&sheet](const QColor &color) {
-        return sheet.arg(color.name(), color.lighter(112).name(), color.darker(112).name(), QString::number(kButtonCornerRadius));
+        return sheet.arg(color.name()).arg(color.lighter(112).name()).arg(color.darker(112).name()).arg(kButtonCornerRadius).arg(color.darker(125).name());
     };
 
     auto applyColor = [&](const QColor &color, const QList<QAbstractButton *> &buttons) {
