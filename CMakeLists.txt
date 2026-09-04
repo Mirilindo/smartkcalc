@@ -154,7 +154,9 @@ install(TARGETS smartkcalc  ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} )
 
 install( PROGRAMS io.github.mirilindo.smartkcalc.desktop  DESTINATION ${KDE_INSTALL_APPDIR})
 install( FILES io.github.mirilindo.smartkcalc.appdata.xml   DESTINATION ${KDE_INSTALL_METAINFODIR})
-install( FILES kcalc.kcfg  DESTINATION ${KDE_INSTALL_KCFGDIR})
+# Installé sous le nom du fork : /usr/share/config.kcfg/kcalc.kcfg appartient au paquet
+# KCalc officiel, que l'on veut pouvoir garder installé à côté (cf. README).
+install( FILES kcalc.kcfg  DESTINATION ${KDE_INSTALL_KCFGDIR} RENAME smartkcalc.kcfg)
 install( DIRECTORY DESTINATION "${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel" )
 install(
     CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink \"${KDE_INSTALL_FULL_APPDIR}/io.github.mirilindo.smartkcalc.desktop\" \"\$ENV{DESTDIR}${KDE_INSTALL_FULL_DATAROOTDIR}/kglobalaccel/io.github.mirilindo.smartkcalc.desktop\")"
@@ -165,11 +167,27 @@ if(BUILD_TESTING)
    add_subdirectory( appiumtests )
 endif()
 
-ki18n_install(po)
-if (KF6DocTools_FOUND)
-    kdoctools_install(po)
-    add_subdirectory(doc)
-endif()
+# Les catalogues de traduction ne sont PAS installés, et c'est sans perte : le domaine
+# i18n reste volontairement "kcalc" (cf. CLAUDE.md), donc l'appli charge tout simplement
+# /usr/share/locale/<lang>/LC_MESSAGES/kcalc.mo fourni par le paquet KCalc officiel quand
+# il est présent, et retombe sur l'anglais sinon. Les installer ici produirait 78 conflits
+# de fichiers pacman avec ce même paquet, pour des fichiers rigoureusement identiques.
+# Pour rendre le paquet autonome un jour : renommer le domaine en "smartkcalc"
+# (KLocalizedString::setApplicationDomain dans kcalc.cpp) + renommer po/*/kcalc.po,
+# puis réactiver la ligne ci-dessous.
+# ki18n_install(po)
+
+# Le manuel n'est PAS installé. C'est celui de KCalc amont : il décrit l'ancienne
+# disposition du pavé numérique, donc précisément ce que ce fork change — le livrer
+# tel quel serait trompeur (même raisonnement que pour les traductions périmées du
+# fichier .desktop). Il s'installait en prime dans /usr/share/doc/HTML/*/kcalc/, qui
+# appartient au paquet KCalc officiel, ce qui provoquait des conflits de fichiers
+# pacman. Pour le réactiver un jour, il faudra d'abord réécrire doc/index.docbook et
+# le réinstaller sous un chemin « smartkcalc ».
+# if (KF6DocTools_FOUND)
+#     kdoctools_install(po)
+#     add_subdirectory(doc)
+# endif()
 kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

@@ -1,0 +1,57 @@
+# Maintainer: Mirilindo <294908613+Mirilindo@users.noreply.github.com>
+#
+# Paquet Arch/CachyOS pour SmartKCalc (fork personnel de KCalc).
+#
+# Installation sur une machine :
+#     cd packaging && makepkg -si
+#
+# Mise à jour après un `git push` : relancer la même commande. makepkg re-clone,
+# recalcule pkgver depuis le dernier commit et pacman remplace la version installée.
+#
+# ⚠️ Ce paquet N'ENTRE PAS EN CONFLIT avec le vrai `kcalc` de KDE : binaire
+# `smartkcalc`, fichier .desktop `io.github.mirilindo.smartkcalc.desktop` et config
+# `smartkcalcrc` sont tous distincts. Les deux peuvent rester installés côte à côte.
+
+pkgname=smartkcalc-git
+_pkgname=smartkcalc
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Calculatrice au pavé réorganisé et coloré par rôle de touche (fork communautaire de KCalc)"
+arch=('x86_64')
+url="https://github.com/mirilindo/smartkcalc"
+license=('GPL-2.0-or-later')
+
+# Noms de paquets relevés sur le système via `pacman -Qo` sur les fichiers CMake
+# réellement utilisés — pas devinés depuis les noms de composants KF6.
+depends=(
+    'qt6-base'
+    'kcoreaddons' 'kcrash' 'kcolorscheme' 'kconfig' 'kconfigwidgets'
+    'kguiaddons' 'ki18n' 'kiconthemes' 'knotifications' 'kxmlgui'
+    'gmp' 'mpfr' 'libmpc'
+)
+makedepends=('git' 'cmake' 'ninja' 'extra-cmake-modules' 'kdoctools' 'qt6-tools')
+
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+source=("$_pkgname::git+https://github.com/mirilindo/smartkcalc.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$srcdir/$_pkgname"
+    # Utilise le dernier tag s'il y en a un, sinon retombe sur un compteur de commits.
+    git describe --long --tags 2>/dev/null \
+        | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g' \
+        || printf "0.1.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cmake -S "$srcdir/$_pkgname" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTING=OFF
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+}
