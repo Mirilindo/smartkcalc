@@ -22,11 +22,16 @@
       <code>defaultColor = schemeView.background().color();</code>
       <default code="true">defaultColor</default>
     </entry>
+    <!-- These three used to default to KColorScheme(Button), i.e. "whatever the theme uses
+         for buttons". That query is unreliable: it is evaluated once, very early, while the
+         palette still reports pre-style values, and outside a Plasma session it can return a
+         dark shade for an application that then renders light. It went unnoticed only because
+         these keys were never painted; now that every key is filled (rounded corners require
+         it), the wrong value would be plainly visible. A fixed neutral is used instead, in
+         keeping with the six other roles, and it stays configurable in Settings > Colors. -->
     <entry name="ConstantsButtonsColor" type="Color">
       <label>The color of constants buttons.</label>
-      <code>KColorScheme schemeButtons(QPalette::Active, KColorScheme::Button);
-            QColor defaultButtonColor = schemeButtons.background().color();</code>
-      <default code="true">defaultButtonColor</default>
+      <default>#fcfcfc</default>
     </entry>
     <entry name="ClearButtonsColor" type="Color">
       <label>The color of the clear buttons (AC, C).</label>
@@ -57,12 +62,12 @@
       <default>#ffa375</default>
     </entry>
     <entry name="NumberButtonsColor" type="Color">
-      <label>The color of the digit buttons (0-9). Unset (matches the theme) by default.</label>
-      <default code="true">defaultButtonColor</default>
+      <label>The color of the digit buttons (0-9).</label>
+      <default>#fcfcfc</default>
     </entry>
     <entry name="CommaButtonsColor" type="Color">
-      <label>The color of the decimal separator button. Unset (matches the theme) by default.</label>
-      <default code="true">defaultButtonColor</default>
+      <label>The color of the decimal separator button.</label>
+      <default>#fcfcfc</default>
     </entry>
   </group>
   <group name="Font">

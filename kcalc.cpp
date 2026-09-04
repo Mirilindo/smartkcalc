@@ -49,6 +49,11 @@
 namespace
 {
 const int maxprecision = 1000;
+
+// Corner radius of the keypad buttons, in pixels. Single knob for the rounding:
+// 0 gives square keys back, but see setColors() -- the keys are painted by
+// stylesheet either way, so 0 is not the same as the pre-fork native rendering.
+const int kButtonCornerRadius = 8;
 }
 
 //------------------------------------------------------------------------------
@@ -2537,31 +2542,40 @@ void KCalculator::setColors()
     calc_display->changeSettings();
     calc_history->changeSettings();
 
-    const QString sheet = QStringLiteral("QPushButton { background-color: %1 }");
+    // Rounded keys. Note this necessarily gives up native button rendering for the whole
+    // keypad: Qt only honours border-radius once the widget is drawn through the CSS box
+    // model, and a button drawn that way no longer gets the style's frame, gradient or
+    // hover/pressed feedback. Hence every key is painted here -- including the ones left
+    // at their theme default, which would otherwise render as bare text on the window
+    // background -- and the hover/pressed states are restored explicitly below.
+    const QString sheet = QStringLiteral(
+        "QPushButton { background-color: %1; border: none; border-radius: %4px }"
+        "QPushButton:hover { background-color: %2 }"
+        "QPushButton:pressed { background-color: %3 }"
+        "QPushButton:disabled { color: palette(mid) }");
+
+    // Derived rather than configurable: one hue per role stays the thing the user picks,
+    // and the two feedback shades follow it automatically.
+    auto cssFor = [&sheet](const QColor &color) {
+        return sheet.arg(color.name(), color.lighter(112).name(), color.darker(112).name(), QString::number(kButtonCornerRadius));
+    };
 
     auto applyColor = [&](const QColor &color, const QList<QAbstractButton *> &buttons) {
-        const QString css = sheet.arg(color.name());
+        const QString css = cssFor(color);
         for (QAbstractButton *btn : buttons) {
             btn->setStyleSheet(css);
         }
     };
 
-    // Some roles (constants, digits, comma) default to matching the theme's own
-    // button color rather than a deliberate fixed hue. A "background-color"
-    // stylesheet override renders visibly different from a genuinely unstyled
-    // button even when the color value matches (native buttons use gradients/
-    // hover effects a flat override can't reproduce), so leave those buttons
-    // untouched (empty stylesheet) unless the user actually picked a different
-    // color in Settings (checked via isDefault(), not by recomputing the theme
-    // color -- that default is computed once at startup and may no longer match
-    // a color recomputed later, even with identical code, since the active
-    // style/palette can differ between the two points in time).
-    auto applyThemableColor = [&](KConfigSkeletonItem *item, const QColor &color, const QList<QAbstractButton *> &buttons) {
-        const QString css = item->isDefault() ? QString() : sheet.arg(color.name());
-        for (QAbstractButton *btn : buttons) {
-            btn->setStyleSheet(css);
-        }
-    };
+    // Constants, digits and the decimal separator default to the theme's own button color
+    // (KColorScheme(Button), computed in kcalc.kcfg) rather than a deliberate fixed hue.
+    // They used to be left completely unstyled so they kept the native rendering, because
+    // a flat CSS fill reads differently from a real button even at an identical color
+    // value. Rounding the keys made that impossible to preserve (see the note above), so
+    // they are painted like every other key now -- which also means the isDefault() branch
+    // that used to guard the styling is gone: default or not, the stored color is applied.
+    // Do not reach for palette().button() here: on this theme it yields a dark shade that
+    // has nothing to do with how the keypad actually renders.
 
     // fork color scheme: color-code buttons by role, each role independently
     // configurable in Settings > Colors (these roles instead of KCalc's original
@@ -2569,7 +2583,7 @@ void KCalculator::setColors()
     // Always applied, independent of "Follow system theme" (that toggle only
     // affects the LCD display colors below) -- differentiating keys by color is
     // this fork's whole point, not an opt-in extra.
-    applyThemableColor(KCalcSettings::self()->constantsButtonsColorItem(), KCalcSettings::constantsButtonsColor(), m_constButtons);
+    applyColor(KCalcSettings::constantsButtonsColor(), m_constButtons);
     applyColor(KCalcSettings::clearButtonsColor(), {pbAllClear, pbClear});
     applyColor(KCalcSettings::resultButtonsColor(), {pbEqual});
     applyColor(KCalcSettings::plusMinusButtonsColor(), {pbPlus, pbMinus});
@@ -2591,8 +2605,8 @@ void KCalculator::setColors()
     for (int i = 0; i < 10; ++i) {
         digitButtons += m_numButtonGroup->button(i);
     }
-    applyThemableColor(KCalcSettings::self()->numberButtonsColorItem(), KCalcSettings::numberButtonsColor(), digitButtons);
-    applyThemableColor(KCalcSettings::self()->commaButtonsColorItem(), KCalcSettings::commaButtonsColor(), {pbPeriod});
+    applyColor(KCalcSettings::numberButtonsColor(), digitButtons);
+    applyColor(KCalcSettings::commaButtonsColor(), {pbPeriod});
 }
 
 //------------------------------------------------------------------------------
