@@ -22,44 +22,68 @@
       <code>defaultColor = schemeView.background().color();</code>
       <default code="true">defaultColor</default>
     </entry>
-    <!-- These three used to default to KColorScheme(Button), i.e. "whatever the theme uses
-         for buttons". That query is unreliable: it is evaluated once, very early, while the
-         palette still reports pre-style values, and outside a Plasma session it can return a
-         dark shade for an application that then renders light. It went unnoticed only because
-         these keys were never painted; now that every key is filled (rounded corners require
-         it), the wrong value would be plainly visible. A fixed neutral is used instead, in
-         keeping with the six other roles, and it stays configurable in Settings > Colors. -->
+    <!-- ===================================================================================
+         KEYPAD PALETTE. Four tiers, so that no key has to be hunted for. The tier is read
+         from two independent signals, which is what makes it work at a glance:
+
+           BRIGHTNESS = how much a key belongs to the number field
+           HUE        = what a key does
+
+         1. Actions       AC/C red, = green. The two keys you reach for without looking, and
+                          the only saturated ones. Deliberately NOT the same colour as each
+                          other: they used to share one red, so the destructive key and the
+                          confirming key were indistinguishable — an easy and costly mis-hit.
+         2. Numbers       digits pure white, the brightest surface and the largest mass; the
+                          decimal separator one grey step down, so it reads as adjacent to the
+                          digits without being mistaken for one.
+         3. Operators     + - * / share a single calm blue. One hue for the four arithmetic
+                          operations means they are found as a group, not one by one.
+         4. Everything    percent/root, sign/parens, then the scientific, statistics, logic,
+            else          hex and memory keys: neutral greys, progressively duller. They are
+                          the least used, so they are the quietest — the previous default had
+                          this inverted, with the advanced keys in the loudest orange.
+
+         Every value stays light on purpose: the stylesheet only sets the background, so the
+         label keeps the palette's (dark) text colour. Deeper, more saturated tones are only
+         possible once setColors() drives the text colour too — see CLAUDE.md, dark mode.
+         All ten remain configurable in Settings > Colors; these are only the defaults.
+
+         (Constants, digits and the separator used to default to KColorScheme(Button) instead,
+         i.e. "whatever the theme uses for buttons". That query is unreliable: evaluated once,
+         very early, while the palette still reports pre-style values, and outside a Plasma
+         session it can return a dark shade for an application that then renders light.)
+         =================================================================================== -->
     <entry name="ConstantsButtonsColor" type="Color">
       <label>The color of constants buttons.</label>
-      <default>#fcfcfc</default>
+      <default>#ccd4dc</default>
     </entry>
     <entry name="ClearButtonsColor" type="Color">
       <label>The color of the clear buttons (AC, C).</label>
-      <default>#ff4949</default>
+      <default>#dd7f78</default>
     </entry>
     <entry name="ResultButtonsColor" type="Color">
       <label>The color of the result button (=).</label>
-      <default>#ff4949</default>
+      <default>#57b98a</default>
     </entry>
     <entry name="PlusMinusButtonsColor" type="Color">
       <label>The color of the addition and subtraction buttons (+, -).</label>
-      <default>#99e6e6</default>
+      <default>#a9cceb</default>
     </entry>
     <entry name="MulDivButtonsColor" type="Color">
       <label>The color of the multiplication and division buttons (×, ÷).</label>
-      <default>#99e6e6</default>
+      <default>#a9cceb</default>
     </entry>
     <entry name="PercentSqrtButtonsColor" type="Color">
       <label>The color of the percent and square root buttons (%, √).</label>
-      <default>#8fee8f</default>
+      <default>#dde3e9</default>
     </entry>
     <entry name="SignParenButtonsColor" type="Color">
       <label>The color of the sign-change and parenthesis buttons (±, (, )).</label>
-      <default>#99ff99</default>
+      <default>#dde3e9</default>
     </entry>
     <entry name="AdvancedButtonsColor" type="Color">
       <label>The color of the scientific, statistic, logic, hex and memory buttons.</label>
-      <default>#ffa375</default>
+      <default>#ccd4dc</default>
     </entry>
     <entry name="NumberButtonsColor" type="Color">
       <label>The color of the digit buttons (0-9).</label>
@@ -67,7 +91,7 @@
     </entry>
     <entry name="CommaButtonsColor" type="Color">
       <label>The color of the decimal separator button.</label>
-      <default>#d9d9d9</default>
+      <default>#d9e1e9</default>
     </entry>
   </group>
   <group name="Font">
