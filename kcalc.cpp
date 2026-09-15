@@ -54,6 +54,11 @@ const int maxprecision = 1000;
 // 0 gives square keys back, but see setColors() -- the keys are painted by
 // stylesheet either way, so 0 is not the same as the pre-fork native rendering.
 const int kButtonCornerRadius = 8;
+
+// How much bigger than the default UI font the input line is drawn. Unlike the result
+// display and the buttons, it has no geometry of its own to scale against, so the factor
+// is flat (it is two successive +30% passes: 1.3 * 1.3).
+const qreal kInputFontScale = 1.69;
 }
 
 //------------------------------------------------------------------------------
@@ -2621,6 +2626,21 @@ void KCalculator::setColors()
 //------------------------------------------------------------------------------
 void KCalculator::setFonts()
 {
+    // Input line font: no dynamic per-button scaling to key off here (unlike the result
+    // display or the buttons), so just bump the default UI font size by a flat factor.
+    // Recomputed from QApplication::font() every time (never from input_display's own,
+    // already-scaled font) so repeated calls to setFonts() don't compound the increase.
+    QFont inputFont = input_display->font();
+    const QFont appFont = QApplication::font();
+    if (appFont.pointSizeF() > 0) {
+        inputFont.setPointSizeF(appFont.pointSizeF() * kInputFontScale);
+    } else {
+        // A font specified in pixels reports pointSizeF() == -1, and setPointSizeF() rejects
+        // anything non-positive -- scaling it would silently leave the font untouched.
+        inputFont.setPixelSize(qRound(appFont.pixelSize() * kInputFontScale));
+    }
+    input_display->setFont(inputFont);
+
     // Get the font selected in the settings
     QFont buttonFont = baseFont();
 
@@ -2671,7 +2691,7 @@ void KCalculator::setFonts()
         // Calculate new font size. Use the font size from the settings as minimum font size.
         // Please note these constants are arbitrarily chosen for lack of a better solution.
         // If issues with scaling arise (due to abnormally wide/tall fonts), increase them to compensate.
-        buttonFont.setPointSizeF(qMax(KCalcSettings::buttonFont().pointSizeF(), qMin(minButtonWidth / 4.8, minButtonHeight / 3.6)));
+        buttonFont.setPointSizeF(qMax(KCalcSettings::buttonFont().pointSizeF(), qMin(minButtonWidth / 3.2, minButtonHeight / 2.4)));
     }
 
     // Step 3: Apply the new font (and size) to all buttons.
@@ -2880,6 +2900,19 @@ bool KCalculator::eventFilter(QObject *o, QEvent *e)
 void KCalculator::slotPaste()
 {
     input_display->paste();
+}
+
+//------------------------------------------------------------------------------
+// Name: showEvent
+// Desc: the buttons are only really QWidget::isVisible() once the top-level window
+//       itself has been mapped, which is after the constructor's setFonts() call
+//       (and possibly after its one initial resizeEvent too) -- so without this,
+//       button font scaling silently never applies until the user manually resizes
+//------------------------------------------------------------------------------
+void KCalculator::showEvent(QShowEvent *event)
+{
+    KXmlGuiWindow::showEvent(event);
+    setFonts();
 }
 
 //------------------------------------------------------------------------------

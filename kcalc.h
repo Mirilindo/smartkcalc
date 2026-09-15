@@ -119,6 +119,7 @@ public:
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
     bool eventFilter(QObject *o, QEvent *e) override;

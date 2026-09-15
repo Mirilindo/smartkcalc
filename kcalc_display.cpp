@@ -384,7 +384,7 @@ void KCalcDisplay::updateFont()
     QFont newFont(baseFont());
     // Calculate ideal font size
     // constants arbitrarily chosen, adjust/increase if scaling issues arise
-    newFont.setPointSizeF(qMax(double(baseFont().pointSize()), qMin(contentsRect().height() / 4.5, contentsRect().width() / 24.6)));
+    newFont.setPointSizeF(qMax(double(baseFont().pointSize()), qMin(contentsRect().height() / 2.66, contentsRect().width() / 14.55)));
 
     QFrame::setFont(newFont);
 
