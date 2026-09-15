@@ -5,18 +5,50 @@
 
 # <img src="logo.png" width="40"/> SmartKCalc
 
-Community fork of [KCalc](https://apps.kde.org/kcalc) (KDE's scientific calculator), with:
+Community fork of [KCalc](https://apps.kde.org/kcalc), KDE's scientific calculator, reworked so
+that no key has to be hunted for.
 
-- A rearranged Simple mode keypad (parentheses, clear, and result keys moved for a more
-  familiar layout; consistent column and row spacing).
-- Buttons color-coded by role (clear/result, operators, basic functions, advanced/scientific
-  functions), each color independently configurable in Settings > Colors.
+![SmartKCalc in light and dark schemes](screenshot.png)
 
-All calculator functionality (arithmetic, trigonometry, logic operations, statistics, numeral
-systems) is unchanged from upstream KCalc. See [CLAUDE.md](CLAUDE.md) for the detailed list of
-changes and the reasoning behind them.
+## What is different
 
-## Build
+**A keypad you read instead of search.** Keys are coloured by role, on four tiers, and the tier
+is carried by two independent signals: *brightness* says how much a key belongs to the number
+field, *hue* says what the key does.
+
+| | | |
+|---|---|---|
+| **Actions** | `AC` `C` `=` | the only saturated keys — and clear is never the same colour as equals |
+| **Numbers** | digits, decimal separator | the brightest surface and the largest mass |
+| **Operators** | `+` `−` `×` `÷` | one single hue, so they are found as a group |
+| **Everything else** | functions, memory, scientific, logic | progressively quieter greys |
+
+Every one of the ten roles stays independently configurable in *Settings → Colours*, and a
+colour you pick is kept in both light and dark schemes.
+
+**Light and dark, following the desktop.** The scheme is read from the palette the window is
+actually painted with, so it is right whether or not the desktop announces a preference, and it
+follows a theme change while the application is running. Each key's label colour is computed
+from the contrast of its own fill, so a colour picked by hand stays readable either way.
+
+**Thousands grouped while you type,** not only in the result — `1234567` becomes `1 234 567` as
+it is entered, for every number in the expression, leaving decimals and exponents alone. The
+result follows `LC_NUMERIC`, so it reads `1,234,567.89` in an en_US locale and `1 234 567,89`
+in a French one.
+
+**A rearranged Simple keypad:** parentheses, clear and result keys placed for a more familiar
+reach, and consistent column and row spacing.
+
+Everything else — arithmetic, trigonometry, logic, statistics, numeral systems, the whole
+calculator engine — is upstream KCalc, untouched.
+
+## Install
+
+```bash
+cd packaging && makepkg -si     # Arch-based distributions
+```
+
+Or build it in place:
 
 ```bash
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -24,14 +56,27 @@ cmake --build build
 ./build/bin/smartkcalc
 ```
 
+Runtime dependencies: `qt6-base`, `kcoreaddons`, `kcrash`, `kcolorscheme`, `kconfig`,
+`kconfigwidgets`, `kguiaddons`, `ki18n`, `kiconthemes`, `knotifications`, `kxmlgui`, `gmp`,
+`mpfr`, `libmpc`. To build you also need `cmake`, `ninja`, `extra-cmake-modules`, `kdoctools`
+and `qt6-tools`.
+
+SmartKCalc installs alongside an existing KCalc without conflicting with it: different binary
+name, different application id, and its own `smartkcalcrc` configuration file.
+
 ## Credits
 
 SmartKCalc is a fork of KCalc, licensed GPL-2.0-or-later like the original. All credit for the
-calculator engine, scientific/statistical/logic functionality, and translations goes to the
-KCalc authors and the KDE community — see the in-app "About" dialog for the full author list.
-The keypad layout and color scheme in this fork are by [mirilindo](https://github.com/mirilindo).
+calculator engine, the scientific, statistical and logic functionality, and the translations
+goes to the KCalc authors and the KDE community — see the in-app *About* dialog for the full
+author list. The keypad layout and the colour work in this fork are by
+[mirilindo](https://github.com/mirilindo).
+
+`CLAUDE.md` holds the development notes: the reasoning behind each change and the traps found
+along the way. It is written in French, and aimed at whoever works on the code next.
 
 ## Links
+
 * [Code repository](https://github.com/mirilindo/smartkcalc)
 * [Issues](https://github.com/mirilindo/smartkcalc/issues)
-* [Upstream KCalc](https://apps.kde.org/kcalc) / [upstream repository](https://invent.kde.org/utilities/kcalc)
+* [Upstream KCalc](https://apps.kde.org/kcalc) · [upstream repository](https://invent.kde.org/utilities/kcalc)
