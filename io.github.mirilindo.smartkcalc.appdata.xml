@@ -4,21 +4,29 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-2.0-or-later</project_license>
   <name>SmartKCalc</name>
-  <summary>Scientific calculator with a rearranged, color-coded keypad</summary>
+  <summary>Scientific calculator with a colour-coded keypad and a dark mode</summary>
   <developer id="io.github.mirilindo">
     <name translate="no">mirilindo</name>
   </developer>
   <description>
     <p>
       SmartKCalc is a community fork of KDE's KCalc, offering the same scientific,
-      statistical and logical calculator functionality, with two differences:
+      statistical and logical calculator functionality, reworked so that no key has to be
+      hunted for:
     </p>
     <ul>
-      <li>The Simple mode keypad has been rearranged for a more familiar layout
-      (parentheses, clear, and result keys repositioned; consistent column and row spacing).</li>
-      <li>Buttons are color-coded by role (clear/result, operators, basic functions,
-      advanced/scientific functions) so keys are easier to tell apart at a glance.
-      Every color is independently configurable in Settings &gt; Colors.</li>
+      <li>Keys are colour-coded by role on four tiers, carried by two independent signals:
+      brightness says how much a key belongs to the number field, hue says what it does.
+      Clear is never the same colour as equals. All ten roles stay configurable in
+      Settings &gt; Colours.</li>
+      <li>A dark scheme that follows the desktop, including a theme change made while the
+      application is running. Each label's colour is computed from the contrast of its own
+      key, so a colour picked by hand stays readable in either scheme.</li>
+      <li>Thousands are grouped while you type, not only in the result, for every number in
+      the expression. The result follows the locale, so it reads 1,234,567.89 or
+      1 234 567,89 depending on where you are.</li>
+      <li>The Simple mode keypad is rearranged for a more familiar layout, with consistent
+      column and row spacing.</li>
     </ul>
     <p>
       All calculator functionality (arithmetic, trigonometry, logic operations, statistics,
