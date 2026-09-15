@@ -3209,7 +3209,7 @@ int main(int argc, char *argv[])
 
     // KNumber only stores this; nothing in knumber/ reads it back today. Kept in sync with
     // the formatter's separator anyway, so the day something does read it, it is the right one.
-    KNumber::setGroupSeparator(KCalcNumberFormatter::GroupSeparator);
+    KNumber::setGroupSeparator(KCalcNumberFormatter::displayGroupSeparator());
     KNumber::setDecimalSeparator(QLocale().decimalPoint());
 
     auto *calc = new KCalculator(nullptr);

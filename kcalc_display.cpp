@@ -172,22 +172,23 @@ void KCalcDisplay::slotCopy()
     QString txt = m_text;
 
     switch (m_numBase) {
-    // Every base groups with KCalcNumberFormatter::GroupSeparator (groupDigits() and
-    // formatDecimalNumber() both use it), so every base strips the same thing here.
+    // Strip whatever that base grouped with: a plain space for the non-decimal bases, the
+    // locale's separator for decimal. Copying "1,234,567" and pasting it back as a number
+    // elsewhere has to yield 1234567.
     case NbHex:
         txt.prepend(QLatin1String("0x"));
-        txt.remove(KCalcNumberFormatter::GroupSeparator);
+        txt.remove(QLatin1Char(' '));
         break;
     case NbBinary:
         txt.prepend(QLatin1String("0b"));
-        txt.remove(KCalcNumberFormatter::GroupSeparator);
+        txt.remove(QLatin1Char(' '));
         break;
     case NbOctal:
         txt.prepend(QLatin1String("0o"));
-        txt.remove(KCalcNumberFormatter::GroupSeparator);
+        txt.remove(QLatin1Char(' '));
         break;
     case NbDecimal:
-        txt.remove(KCalcNumberFormatter::GroupSeparator);
+        txt.remove(KCalcNumberFormatter::displayGroupSeparator());
         break;
     }
 
@@ -448,11 +449,11 @@ void KCalcDisplay::setStatusText(int i, const QString &text)
 void KCalcDisplay::updateDisplay()
 {
     QString txt = m_text;
-    // Strip both: the stray spaces the value may carry, and the group separator -- which is
-    // a plain space today, so the second remove() is currently redundant. It is spelled out
-    // anyway, so that changing GroupSeparator cannot quietly leave separators in the value.
+    // Strip both the stray spaces the value may carry and the locale's group separator, before
+    // re-grouping from scratch. Safe whatever the locale: this string holds digits and the
+    // DECIMAL separator only, and no locale uses one character for both roles.
     txt.remove(QLatin1Char(' '));
-    txt.remove(KCalcNumberFormatter::GroupSeparator);
+    txt.remove(KCalcNumberFormatter::displayGroupSeparator());
 
     setText(KCalcNumberFormatter::formatNumber(txt, m_numBase));
 }

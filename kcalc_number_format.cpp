@@ -9,7 +9,12 @@
 
 #include <QRegularExpression>
 
-const QString KCalcNumberFormatter::GroupSeparator = QStringLiteral(" ");
+const QString KCalcNumberFormatter::InputGroupSeparator = QStringLiteral(" ");
+
+QString KCalcNumberFormatter::displayGroupSeparator()
+{
+    return QLocale().groupSeparator();
+}
 
 // KCalcNumberFormatter
 QString KCalcNumberFormatter::formatNumber(const QString &string, const KCalcNumberBase base)
@@ -26,14 +31,17 @@ QString KCalcNumberFormatter::formatNumber(const QString &string, const KCalcNum
         case NbDecimal:
             formattedNumber = formatDecimalNumber(string, groupDigits_);
             break;
+        // Only the decimal result follows the locale. A hex or binary number is not a
+        // locale-formatted quantity, and "DE,AD,BE,EF" in en_US would be nonsense, so those
+        // keep a plain space whatever LC_NUMERIC says.
         case NbBinary:
-            formattedNumber = groupDigits(string, KCalcSettings::binaryGrouping());
+            formattedNumber = groupDigits(string, KCalcSettings::binaryGrouping(), QStringLiteral(" "));
             break;
         case NbOctal:
-            formattedNumber = groupDigits(string, KCalcSettings::octalGrouping());
+            formattedNumber = groupDigits(string, KCalcSettings::octalGrouping(), QStringLiteral(" "));
             break;
         case NbHex:
-            formattedNumber = groupDigits(string, KCalcSettings::hexadecimalGrouping());
+            formattedNumber = groupDigits(string, KCalcSettings::hexadecimalGrouping(), QStringLiteral(" "));
             break;
         }
     }
@@ -73,7 +81,7 @@ QString KCalcNumberFormatter::formatDecimalNumber(QString string, bool explicitG
 
         string.reserve(string.length() + (pos - 1) / groupSize);
         while ((pos -= groupSize) > firstDigitPos) {
-            string.insert(pos, GroupSeparator);
+            string.insert(pos, displayGroupSeparator());
         }
     }
 
@@ -100,14 +108,14 @@ QString KCalcNumberFormatter::formatDecimalNumber(QString string, bool explicitG
     return string;
 }
 
-QString KCalcNumberFormatter::groupDigits(const QString &displayString, const uint numDigits)
+QString KCalcNumberFormatter::groupDigits(const QString &displayString, const uint numDigits, const QString &separator)
 {
     QString tmpDisplayString;
     const int stringLength = displayString.length();
 
     for (int i = stringLength; i > 0; i--) {
         if (i % numDigits == 0 && i != stringLength) {
-            tmpDisplayString = tmpDisplayString + GroupSeparator;
+            tmpDisplayString = tmpDisplayString + separator;
         }
 
         tmpDisplayString = tmpDisplayString + displayString[stringLength - i];
@@ -167,7 +175,7 @@ QString KCalcNumberFormatter::groupDecimalExpression(const QString &text)
             }
         }
 
-        result += groupable ? groupDigits(run, 3) : run;
+        result += groupable ? groupDigits(run, 3, InputGroupSeparator) : run;
         lastEnd = match.capturedEnd();
     }
     result += raw.mid(lastEnd);

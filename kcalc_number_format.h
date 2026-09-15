@@ -16,16 +16,24 @@ enum KCalcNumberBase {
 class KCalcNumberFormatter
 {
 public:
-    // The one separator every base groups with -- decimal (formatDecimalNumber) as well as
-    // binary, octal and hex (groupDigits). Kept as a plain, wide space rather than the
-    // locale's (often narrow/no-break) group separator: it needs to stay clearly visible,
-    // and the input parser already treats a plain space as an ignorable token, so it can be
-    // inserted into typed expressions too. Change it here and nowhere else.
-    static const QString GroupSeparator;
+    // TWO separators, because the two places that group have opposite constraints.
+    //
+    // The RESULT is only ever read, so it follows the locale: LC_NUMERIC says comma in en_US,
+    // narrow no-break space in fr_FR, point in de_DE, and that is what a user expects to see.
+    // A function rather than a constant, since a QLocale built before the application exists
+    // would capture the wrong locale.
+    static QString displayGroupSeparator();
+
+    // The INPUT line is parsed back, so its separator has to be one the parser skips, and only
+    // two characters qualify: U+0020 and U+2009 (kcalc_parser.cpp, token Stub). The locale's
+    // is not usable there -- and not merely inconvenient, actively wrong: the number pattern
+    // accepts BOTH "." and "," as the DECIMAL point in every locale ("[.,]"), so grouping
+    // 1234 as "1,234" would parse as 1.234, and fr_FR's own U+202F is not skipped either.
+    static const QString InputGroupSeparator;
 
     static QString formatNumber(const QString &string, KCalcNumberBase base);
     static QString formatDecimalNumber(QString string, bool explicitGrouping);
-    static QString groupDigits(const QString &displayString, uint numDigits);
+    static QString groupDigits(const QString &displayString, uint numDigits, const QString &separator);
     static QString stripGrouping(const QString &text);
     static QString groupDecimalExpression(const QString &text);
 
