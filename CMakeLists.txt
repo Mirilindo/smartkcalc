@@ -123,12 +123,14 @@ kconfig_add_kcfg_files(smartkcalc kcalc_settings.kcfgc )
 file(GLOB ICONS_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/icons/*.png")
 ecm_add_app_icon(smartkcalc ICONS ${ICONS_SRCS})
 
-# Conditionally install icons for Linux as they may not be provided by the user theme
-option(INSTALL_ICONS "Install icons" OFF)
-if (INSTALL_ICONS)
-    include(ECMInstallIcons)
-    ecm_install_icons( ICONS ${ICONS_SRCS} DESTINATION ${KDE_INSTALL_ICONDIR} )
-endif()
+# Installed unconditionally, unlike upstream, and the reason is the rename: upstream could
+# leave this optional because it asked the theme for "accessories-calculator", a generic name
+# every icon theme provides. This fork ships its own icon under its own application id, which
+# no theme will ever carry -- not installing it means no icon at all. It is also what keeps
+# SmartKCalc distinguishable from KCalc in a launcher, the two being meant to coexist.
+include(ECMInstallIcons)
+ecm_install_icons( ICONS ${ICONS_SRCS} ${CMAKE_CURRENT_SOURCE_DIR}/icons/sc-apps-io.github.mirilindo.smartkcalc.svg
+                   DESTINATION ${KDE_INSTALL_ICONDIR} )
 
 
 target_link_libraries(smartkcalc

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    SPDX-FileCopyrightText: 2026 mirilindo
+    SPDX-License-Identifier: GPL-2.0-or-later
+
+    SmartKCalc application icon.
+
+    The fork's whole point drawn at icon size: a keypad whose right-hand column is
+    colour-coded exactly as the application colours it - clear at the top, an operator in
+    the middle, equals at the bottom - against neutral digit keys. That is also what makes
+    it legible at 16px, where the three coloured squares survive as the only detail and
+    nothing else needs to.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- body -->
+  <rect x="8" y="3" width="48" height="58" rx="7" fill="#39434f"/>
+  <rect x="8" y="3" width="48" height="58" rx="7" fill="none" stroke="#252c35" stroke-width="1.5"/>
+
+  <!-- display -->
+  <rect x="13.5" y="8.5" width="37" height="12" rx="2" fill="#eaf0f4"/>
+
+  <!-- digit keys: the neutral field -->
+  <g fill="#d5dde5">
+    <rect x="13.5" y="26" width="10.5" height="9" rx="2"/>
+    <rect x="26.75" y="26" width="10.5" height="9" rx="2"/>
+    <rect x="13.5" y="37.5" width="10.5" height="9" rx="2"/>
+    <rect x="26.75" y="37.5" width="10.5" height="9" rx="2"/>
+    <rect x="13.5" y="49" width="10.5" height="9" rx="2"/>
+    <rect x="26.75" y="49" width="10.5" height="9" rx="2"/>
+  </g>
+
+  <!-- the coloured column: clear, operator, equals - same roles, same hues as the keypad -->
+  <rect x="40" y="26" width="10.5" height="9" rx="2" fill="#c0392b"/>
+  <rect x="40" y="37.5" width="10.5" height="9" rx="2" fill="#3576b0"/>
+  <rect x="40" y="49" width="10.5" height="9" rx="2" fill="#15794b"/>
+</svg>

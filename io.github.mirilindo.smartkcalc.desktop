@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=SmartKCalc
 Exec=smartkcalc
-Icon=accessories-calculator
+Icon=io.github.mirilindo.smartkcalc
 Comment=Calculator which offers many mathematical functions, such as trigonometric functions, logic operations, and statistical calculations. Community fork of KDE's KCalc with a rearranged, color-coded keypad.
 GenericName=Scientific Calculator
 Type=Application
