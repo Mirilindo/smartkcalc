@@ -63,11 +63,11 @@
     </entry>
     <entry name="NumberButtonsColor" type="Color">
       <label>The color of the digit buttons (0-9).</label>
-      <default>#fcfcfc</default>
+      <default>#ffffff</default>
     </entry>
     <entry name="CommaButtonsColor" type="Color">
       <label>The color of the decimal separator button.</label>
-      <default>#fcfcfc</default>
+      <default>#d9d9d9</default>
     </entry>
   </group>
   <group name="Font">

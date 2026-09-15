@@ -2578,15 +2578,15 @@ void KCalculator::setColors()
         }
     };
 
-    // Constants, digits and the decimal separator default to the theme's own button color
-    // (KColorScheme(Button), computed in kcalc.kcfg) rather than a deliberate fixed hue.
-    // They used to be left completely unstyled so they kept the native rendering, because
-    // a flat CSS fill reads differently from a real button even at an identical color
-    // value. Rounding the keys made that impossible to preserve (see the note above), so
-    // they are painted like every other key now -- which also means the isDefault() branch
-    // that used to guard the styling is gone: default or not, the stored color is applied.
-    // Do not reach for palette().button() here: on this theme it yields a dark shade that
-    // has nothing to do with how the keypad actually renders.
+    // Constants, digits and the decimal separator carry a fixed neutral default like every
+    // other role (see the note in kcalc.kcfg for why the old KColorScheme(Button) query was
+    // dropped). They used to be left completely unstyled so they kept the native rendering,
+    // because a flat CSS fill reads differently from a real button even at an identical
+    // color value. Rounding the keys made that impossible to preserve (see the note above),
+    // so they are painted like every other key now -- which also means the isDefault()
+    // branch that used to guard the styling is gone: default or not, the stored color is
+    // applied. Do not reach for palette().button() here either: on this theme it yields a
+    // dark shade that has nothing to do with how the keypad actually renders.
 
     // fork color scheme: color-code buttons by role, each role independently
     // configurable in Settings > Colors (these roles instead of KCalc's original
