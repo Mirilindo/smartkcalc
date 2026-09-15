@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+#
+# SPDX-FileCopyrightText: 2026 mirilindo
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Verification pass over everything this fork changes on top of KCalc.
+#
+# It exists because the unit tests cannot see most of what goes wrong here. A unit test proves
+# that KCalcButton restores the right label; it cannot prove that kcalc.cpp still calls the
+# function that makes it so. Several bugs this fork shipped were exactly that shape -- correct
+# machinery, wrong or missing call site -- and a grep is the only thing that catches them.
+#
+# So: autotests for behaviour, this script for the call sites, the build, the package and the
+# metadata. Each check says what it guards, so a failure is actionable without archaeology.
+#
+# Usage:  ./verify-fork.sh [--quick]
+#           --quick   skip the from-scratch build and the packaging dry run (seconds, not a minute)
+#
+# Exit code is the number of failed checks, 0 when everything passes.
+
+set -u -o pipefail
+
+readonly SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly WORK_DIR="$(mktemp -d)"
+readonly APP_ID="io.github.mirilindo.smartkcalc"
+trap 'rm -rf "$WORK_DIR"' EXIT
+
+QUICK=0
+[[ "${1:-}" == "--quick" ]] && QUICK=1
+
+PASS=0
+FAIL=0
+SKIP=0
+
+section() { printf '\n\033[1m== %s\033[0m\n' "$1"; }
+ok()      { printf '  \033[32mok\033[0m    %s\n' "$1"; PASS=$((PASS + 1)); }
+bad()     { printf '  \033[31mFAIL\033[0m  %s\n' "$1"; [[ -n "${2:-}" ]] && printf '        %s\n' "$2"; FAIL=$((FAIL + 1)); }
+skip()    { printf '  \033[33mskip\033[0m  %s\n' "$1"; SKIP=$((SKIP + 1)); }
+
+# expect_grep <pattern> <file> <what it proves> <what breaks without it>
+expect_grep() {
+    local pattern=$1 file=$2 what=$3 guards=$4
+    if grep -qE "$pattern" "$SRC_DIR/$file"; then
+        ok "$what"
+    else
+        bad "$what" "$guards"
+    fi
+}
+
+# forbid_grep <pattern> <files...> -- fails if the pattern is found
+forbid_grep() {
+    local pattern=$1 what=$2 guards=$3
+    shift 3
+    local hits
+    hits=$(cd "$SRC_DIR" && grep -nE "$pattern" "$@" 2>/dev/null || true)
+    if [[ -z "$hits" ]]; then
+        ok "$what"
+    else
+        bad "$what" "$guards"$'\n'"        $(echo "$hits" | head -3 | tr '\n' '|')"
+    fi
+}
+
+# ---------------------------------------------------------------------------------------------
+section "Safety: the upstream remote must stay unpushable"
+# Not paranoia: the whole fork is a set of changes KDE would refuse, and the push URL was broken
+# on purpose so the mistake is mechanically impossible rather than merely documented.
+push_url=$(cd "$SRC_DIR" && git remote get-url --push upstream 2>/dev/null || echo "")
+if [[ "$push_url" == *"DISABLED"* ]]; then
+    ok "git push upstream is disabled ($push_url)"
+elif [[ -z "$push_url" ]]; then
+    skip "no upstream remote configured"
+else
+    bad "git push upstream is LIVE: $push_url" "this fork must never be pushed to invent.kde.org"
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Call sites the unit tests cannot reach"
+
+expect_grep 'pbPeriod->addMode\(ModeNormal' kcalc.cpp \
+    "the decimal key sets its NORMAL-mode label, not just its text" \
+    "with setText() the label recorded by kcalc.ui ('.') wins, and one Ctrl press relabels the key for good"
+
+expect_grep 'case QEvent::PaletteChange' kcalc.cpp \
+    "the palette change that carries the NEW colours is handled" \
+    "ApplicationPaletteChange alone arrives while palette() still returns the old colours: the dark scheme would never be detected"
+
+expect_grep 'setTextColor\(' kcalc.cpp \
+    "setColors() pushes a computed label colour into the keys" \
+    "KCalcButton paints its own label, so the stylesheet's color: never reaches it and every label falls back to black"
+
+expect_grep 'QSignalBlocker' kcalc_input_display.cpp \
+    "the regrouping splice blocks its own signals" \
+    "without it every regrouping keystroke runs a full parse and evaluation twice"
+
+expect_grep 'InputGroupSeparator' kcalc_number_format.cpp \
+    "the typed expression is grouped with the parser-safe separator" \
+    "a locale separator in the input line is read as a decimal point: 1,234 becomes 1.234"
+
+forbid_grep 'QLocale\(\)\.groupSeparator\(\)' \
+    "no raw locale group separator outside the formatter" \
+    "it must go through displayGroupSeparator(), so the input path can never pick it up by accident" \
+    kcalc.cpp kcalc_display.cpp kcalc_input_display.cpp
+
+forbid_grep 'X-DocPath' \
+    "the desktop file does not point at a manual" \
+    "X-DocPath=kcalc/index.html sends Help to upstream's manual, which documents the keypad this fork changes" \
+    "$APP_ID.desktop"
+
+# ---------------------------------------------------------------------------------------------
+section "Identity: the fork must not borrow KCalc's"
+
+if grep -q "^Icon=$APP_ID$" "$SRC_DIR/$APP_ID.desktop"; then
+    ok "the desktop file asks for the fork's own icon"
+else
+    bad "the desktop file does not ask for Icon=$APP_ID" \
+        "a generic theme name makes SmartKCalc and KCalc indistinguishable in a launcher"
+fi
+
+if grep -q 'ecm_install_icons' "$SRC_DIR/CMakeLists.txt" && ! grep -q 'if *( *INSTALL_ICONS *)' "$SRC_DIR/CMakeLists.txt"; then
+    ok "icons are installed unconditionally"
+else
+    bad "icon installation is still optional" \
+        "no theme carries an application id, so an optional install means no icon at all"
+fi
+
+# The PNGs are rendered from the SVG. A hand-edited one drifts silently, and only shows up at
+# the size nobody looked at.
+if command -v rsvg-convert >/dev/null 2>&1; then
+    svg="$SRC_DIR/icons/sc-apps-$APP_ID.svg"
+    drift=""
+    for size in 16 22 32 48 64 128 256; do
+        png="$SRC_DIR/icons/${size}-apps-$APP_ID.png"
+        [[ -f "$png" ]] || { drift="$drift ${size}px:missing"; continue; }
+        rsvg-convert -w "$size" -h "$size" "$svg" -o "$WORK_DIR/ref_$size.png"
+        cmp -s "$png" "$WORK_DIR/ref_$size.png" || drift="$drift ${size}px"
+    done
+    if [[ -z "$drift" ]]; then
+        ok "the 7 PNG icons match the SVG they are rendered from"
+    else
+        bad "icon PNGs differ from the SVG:$drift" "regenerate them, never edit a raster by hand"
+    fi
+else
+    skip "rsvg-convert absent: cannot check the icons against their SVG"
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Formatting"
+if command -v clang-format >/dev/null 2>&1; then
+    unformatted=""
+    while IFS= read -r f; do
+        [[ -f "$SRC_DIR/$f" ]] || continue
+        clang-format --dry-run --Werror "$SRC_DIR/$f" >/dev/null 2>&1 || unformatted="$unformatted $f"
+    done < <(cd "$SRC_DIR" && git ls-files '*.cpp' '*.h')
+    if [[ -z "$unformatted" ]]; then
+        ok "every source file matches .clang-format"
+    else
+        bad "not formatted:$unformatted" "run clang-format -i on them"
+    fi
+else
+    skip "clang-format absent"
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Build and tests"
+if [[ $QUICK -eq 1 ]]; then
+    skip "from-scratch build (--quick)"
+else
+    build_log="$WORK_DIR/build.log"
+    if cmake -S "$SRC_DIR" -B "$WORK_DIR/build" -G Ninja -DCMAKE_BUILD_TYPE=Release >"$WORK_DIR/cmake.log" 2>&1 \
+       && cmake --build "$WORK_DIR/build" >"$build_log" 2>&1; then
+        ok "clean build from scratch"
+        warnings=$(grep -c "warning:" "$build_log" || true)
+        if [[ "$warnings" -eq 0 ]]; then
+            ok "no compiler warnings"
+        else
+            bad "$warnings compiler warnings" "$(grep -m3 'warning:' "$build_log")"
+        fi
+        if (cd "$WORK_DIR/build" && QT_QPA_PLATFORM=offscreen ctest --output-on-failure >"$WORK_DIR/ctest.log" 2>&1); then
+            # ctest prints "100% tests passed, 0 tests failed out of 9" -- take the line, not a
+            # sub-pattern: the leading "100%" defeats the obvious [0-9]+ anchor.
+            ok "ctest: $(grep -E 'tests passed' "$WORK_DIR/ctest.log" | head -1 | tr -s ' ')"
+        else
+            bad "ctest failed" "$(grep -E 'FAILED|Failed' "$WORK_DIR/ctest.log" | head -3)"
+        fi
+    else
+        bad "build failed" "$(tail -5 "$build_log" 2>/dev/null || tail -5 "$WORK_DIR/cmake.log")"
+    fi
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Package: must coexist with the official KCalc"
+if [[ $QUICK -eq 1 || ! -d "$WORK_DIR/build" ]]; then
+    skip "install dry run (--quick or no build)"
+else
+    DESTDIR="$WORK_DIR/destdir" cmake --install "$WORK_DIR/build" >/dev/null 2>&1
+    conflicts=""
+    while IFS= read -r f; do
+        owner=$(pacman -Qo "$f" 2>/dev/null || true)
+        [[ -n "$owner" ]] && conflicts="$conflicts\n        $f <- $owner"
+    done < <(find "$WORK_DIR/destdir" \( -type f -o -type l \) | sed "s|$WORK_DIR/destdir||")
+    if [[ -z "$conflicts" ]]; then
+        ok "$(find "$WORK_DIR/destdir" \( -type f -o -type l \) | wc -l) installed files, none owned by another package"
+    else
+        bad "file conflicts with installed packages" "$(printf "$conflicts")"
+    fi
+
+    desktop="$WORK_DIR/destdir/usr/share/applications/$APP_ID.desktop"
+    if command -v desktop-file-validate >/dev/null 2>&1; then
+        if out=$(desktop-file-validate "$desktop" 2>&1) && [[ -z "$out" ]]; then
+            ok "desktop-file-validate clean"
+        else
+            bad "desktop file invalid" "$out"
+        fi
+    else
+        skip "desktop-file-validate absent"
+    fi
+
+    appdata="$WORK_DIR/destdir/usr/share/metainfo/$APP_ID.appdata.xml"
+    if command -v appstreamcli >/dev/null 2>&1; then
+        out=$(appstreamcli validate "$appdata" 2>&1 || true)
+        # url-not-reachable is expected until the repository is public, and is not a defect.
+        real=$(echo "$out" | grep -E '^[EW]:' | grep -v 'url-not-reachable' || true)
+        if [[ -z "$real" ]]; then
+            ok "appstream valid (only the expected unreachable-URL warnings)"
+        else
+            bad "appstream issues" "$real"
+        fi
+    else
+        skip "appstreamcli absent"
+    fi
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Inventory of what differs from upstream KCalc"
+if (cd "$SRC_DIR" && git rev-parse --verify -q refs/remotes/upstream/master >/dev/null); then
+    base=$(cd "$SRC_DIR" && git merge-base HEAD refs/remotes/upstream/master)
+    printf '  base: %s\n' "$(cd "$SRC_DIR" && git log -1 --format='%h %ad' --date=short "$base")"
+    (cd "$SRC_DIR" && git diff --stat "$base"..HEAD | tail -25 | sed 's/^/  /')
+    ok "diff against upstream computed"
+else
+    skip "no refs/remotes/upstream/master: run git fetch upstream"
+fi
+
+# ---------------------------------------------------------------------------------------------
+printf '\n\033[1m== Summary ==\033[0m\n'
+printf '  %d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
+exit "$FAIL"
