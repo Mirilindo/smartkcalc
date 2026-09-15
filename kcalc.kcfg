@@ -55,35 +55,35 @@
          =================================================================================== -->
     <entry name="ConstantsButtonsColor" type="Color">
       <label>The color of constants buttons.</label>
-      <default>#ccd4dc</default>
+      <default>#c3ccd5</default>
     </entry>
     <entry name="ClearButtonsColor" type="Color">
       <label>The color of the clear buttons (AC, C).</label>
-      <default>#dd7f78</default>
+      <default>#c0392b</default>
     </entry>
     <entry name="ResultButtonsColor" type="Color">
       <label>The color of the result button (=).</label>
-      <default>#57b98a</default>
+      <default>#15794b</default>
     </entry>
     <entry name="PlusMinusButtonsColor" type="Color">
       <label>The color of the addition and subtraction buttons (+, -).</label>
-      <default>#a9cceb</default>
+      <default>#8bbde8</default>
     </entry>
     <entry name="MulDivButtonsColor" type="Color">
       <label>The color of the multiplication and division buttons (×, ÷).</label>
-      <default>#a9cceb</default>
+      <default>#8bbde8</default>
     </entry>
     <entry name="PercentSqrtButtonsColor" type="Color">
       <label>The color of the percent and square root buttons (%, √).</label>
-      <default>#dde3e9</default>
+      <default>#d5dde5</default>
     </entry>
     <entry name="SignParenButtonsColor" type="Color">
       <label>The color of the sign-change and parenthesis buttons (±, (, )).</label>
-      <default>#dde3e9</default>
+      <default>#d5dde5</default>
     </entry>
     <entry name="AdvancedButtonsColor" type="Color">
       <label>The color of the scientific, statistic, logic, hex and memory buttons.</label>
-      <default>#ccd4dc</default>
+      <default>#c3ccd5</default>
     </entry>
     <entry name="NumberButtonsColor" type="Color">
       <label>The color of the digit buttons (0-9).</label>
@@ -91,7 +91,7 @@
     </entry>
     <entry name="CommaButtonsColor" type="Color">
       <label>The color of the decimal separator button.</label>
-      <default>#d9e1e9</default>
+      <default>#dbe3ea</default>
     </entry>
   </group>
   <group name="Font">

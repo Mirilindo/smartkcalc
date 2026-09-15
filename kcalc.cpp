@@ -92,24 +92,27 @@ enum KeyRole {
 QColor darkColorFor(int role)
 {
     switch (role) {
+    // The whole neutral ramp sits well clear of the window itself (a dark theme's background
+    // is around #202326): a key only one step above it reads as a hole rather than a key, so
+    // even the quietest tier stays visibly lighter than what it is drawn on.
     case RoleNumber:
-        return QColor(0x3c, 0x44, 0x4c); // the field: lightest key of the dark keypad
+        return QColor(0x4d, 0x57, 0x61); // the field: lightest key of the dark keypad
     case RoleComma:
-        return QColor(0x33, 0x3a, 0x41); // one step down, adjacent to the digits
+        return QColor(0x41, 0x4a, 0x54); // one step down, adjacent to the digits
     case RolePlusMinus:
     case RoleMulDiv:
-        return QColor(0x2f, 0x5d, 0x8a); // one blue for the four arithmetic operations
+        return QColor(0x35, 0x76, 0xb0); // one blue for the four arithmetic operations
     case RoleResult:
-        return QColor(0x2f, 0x7d, 0x5c); // green, never the same as clear
+        return QColor(0x35, 0x91, 0x6a); // green, never the same as clear
     case RoleClear:
-        return QColor(0xa0, 0x47, 0x47); // red
+        return QColor(0xb3, 0x54, 0x50); // red
     case RolePercentSqrt:
     case RoleSignParen:
-        return QColor(0x2c, 0x32, 0x38);
+        return QColor(0x39, 0x42, 0x4b);
     case RoleAdvanced:
     case RoleConstants:
     default:
-        return QColor(0x26, 0x2b, 0x30); // least used, quietest
+        return QColor(0x31, 0x3a, 0x42); // least used, quietest -- but still clearly a key
     }
 }
 
