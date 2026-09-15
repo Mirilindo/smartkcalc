@@ -39,6 +39,9 @@
 #include <KStyleManager>
 #endif
 
+#include <algorithm>
+#include <cmath>
+
 #include "kcalc_bitset.h"
 #include "kcalc_const_menu.h"
 #include "kcalc_display.h"
@@ -59,6 +62,82 @@ const int kButtonCornerRadius = 8;
 // display and the buttons, it has no geometry of its own to scale against, so the factor
 // is flat (it is two successive +30% passes: 1.3 * 1.3).
 const qreal kInputFontScale = 1.69;
+
+// The two label colors the keys pick from. Deliberately not pure black/white (too harsh on a
+// filled key) and deliberately not the palette's text color: the key color is ours, so the
+// contrast against it has to be ours too, or a theme whose text happens to match a fill would
+// erase the label.
+const QColor kKeyTextOnLight(0x1b, 0x1e, 0x20);
+const QColor kKeyTextOnDark(0xf2, 0xf5, 0xf7);
+
+// The dark counterpart of the palette documented in kcalc.kcfg, same four tiers and the same
+// two signals -- brightness still says how much a key belongs to the number field, so the
+// digits stay the lightest surface of the keypad, only now within a dark range. It is built in
+// rather than configurable: a user who picks their own color for a role keeps it in both
+// schemes (see setColors), and doubling the ten settings entries to hold a second palette
+// would double the Settings page for something almost nobody edits twice.
+enum KeyRole {
+    RoleConstants,
+    RoleClear,
+    RoleResult,
+    RolePlusMinus,
+    RoleMulDiv,
+    RolePercentSqrt,
+    RoleSignParen,
+    RoleAdvanced,
+    RoleNumber,
+    RoleComma
+};
+
+QColor darkColorFor(int role)
+{
+    switch (role) {
+    case RoleNumber:
+        return QColor(0x3c, 0x44, 0x4c); // the field: lightest key of the dark keypad
+    case RoleComma:
+        return QColor(0x33, 0x3a, 0x41); // one step down, adjacent to the digits
+    case RolePlusMinus:
+    case RoleMulDiv:
+        return QColor(0x2f, 0x5d, 0x8a); // one blue for the four arithmetic operations
+    case RoleResult:
+        return QColor(0x2f, 0x7d, 0x5c); // green, never the same as clear
+    case RoleClear:
+        return QColor(0xa0, 0x47, 0x47); // red
+    case RolePercentSqrt:
+    case RoleSignParen:
+        return QColor(0x2c, 0x32, 0x38);
+    case RoleAdvanced:
+    case RoleConstants:
+    default:
+        return QColor(0x26, 0x2b, 0x30); // least used, quietest
+    }
+}
+
+// WCAG relative luminance. Needed rather than QColor::lightness() because the perceived
+// weight of a color is not its HSL lightness: a saturated blue and a yellow of the same
+// lightness are nowhere near as readable behind the same label.
+double relativeLuminance(const QColor &c)
+{
+    auto channel = [](double v) {
+        return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(c.redF()) + 0.7152 * channel(c.greenF()) + 0.0722 * channel(c.blueF());
+}
+
+double contrastRatio(const QColor &a, const QColor &b)
+{
+    const double la = relativeLuminance(a);
+    const double lb = relativeLuminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
+}
+
+// Whichever of the two label colors is more readable on this key. Computing it, rather than
+// storing it, is what makes any fill safe -- the built-in dark palette, and equally a color
+// the user picks by hand in Settings.
+QColor keyTextColorFor(const QColor &background)
+{
+    return contrastRatio(background, kKeyTextOnDark) >= contrastRatio(background, kKeyTextOnLight) ? kKeyTextOnDark : kKeyTextOnLight;
+}
 }
 
 //------------------------------------------------------------------------------
@@ -2558,22 +2637,97 @@ void KCalculator::setColors()
     // The pseudo-state rules only override the background: Qt merges them with the base
     // rule, so the frame and the radius carry over without being repeated.
     const QString sheet = QStringLiteral(
-        "QPushButton { background-color: %1; border: 1px solid %5; border-radius: %4px }"
+        "QPushButton { background-color: %1; color: %6; border: 1px solid %5; border-radius: %4px }"
         "QPushButton:hover { background-color: %2 }"
         "QPushButton:pressed { background-color: %3 }"
         "QPushButton:disabled { color: palette(mid) }");
 
-    // All three shades are derived rather than configurable: one hue per role stays the
-    // single thing the user picks, and the frame and the two feedback shades follow it.
-    // Deriving the frame also keeps it sane for any color the user may pick later, light
-    // or dark, which a fixed frame color could not.
+    // Which scheme are we actually drawn in? Read from the palette this window will be
+    // painted with -- not from QStyleHints::colorScheme(), and not from the desktop's stated
+    // preference. Measured on the Hyprland machine: colorScheme() reports Unknown there, and
+    // the portal reports "prefer dark" while qt6ct paints the application light. The palette
+    // is the only signal that describes what the keys will actually sit against.
+    const bool dark = relativeLuminance(palette().color(QPalette::Window)) < 0.4;
+
+    // Every shade is derived rather than configurable: one color per role stays the single
+    // thing the user picks, and the frame, the two feedback shades and the label follow it.
+    // The frame flips direction on a dark fill -- darker() on something already dark draws a
+    // frame nobody can see -- which also covers a dark color picked by hand in a light theme.
     auto cssFor = [&sheet](const QColor &color) {
-        return sheet.arg(color.name()).arg(color.lighter(112).name()).arg(color.darker(112).name()).arg(kButtonCornerRadius).arg(color.darker(125).name());
+        const QColor frame = relativeLuminance(color) < 0.18 ? color.lighter(145) : color.darker(125);
+        return sheet.arg(color.name())
+            .arg(color.lighter(112).name())
+            .arg(color.darker(112).name())
+            .arg(kButtonCornerRadius)
+            .arg(frame.name())
+            .arg(keyTextColorFor(color).name());
+    };
+
+    // The color actually used for a role. A color the user picked in Settings > Colors wins in
+    // both schemes -- it was picked on purpose, and the computed label color keeps it legible
+    // either way. An untouched role follows the scheme instead.
+    auto roleColor = [dark](KeyRole role) {
+        auto *const settings = KCalcSettings::self();
+        QColor configured;
+        KConfigSkeletonItem *item = nullptr;
+        switch (role) {
+        case RoleConstants:
+            configured = KCalcSettings::constantsButtonsColor();
+            item = settings->constantsButtonsColorItem();
+            break;
+        case RoleClear:
+            configured = KCalcSettings::clearButtonsColor();
+            item = settings->clearButtonsColorItem();
+            break;
+        case RoleResult:
+            configured = KCalcSettings::resultButtonsColor();
+            item = settings->resultButtonsColorItem();
+            break;
+        case RolePlusMinus:
+            configured = KCalcSettings::plusMinusButtonsColor();
+            item = settings->plusMinusButtonsColorItem();
+            break;
+        case RoleMulDiv:
+            configured = KCalcSettings::mulDivButtonsColor();
+            item = settings->mulDivButtonsColorItem();
+            break;
+        case RolePercentSqrt:
+            configured = KCalcSettings::percentSqrtButtonsColor();
+            item = settings->percentSqrtButtonsColorItem();
+            break;
+        case RoleSignParen:
+            configured = KCalcSettings::signParenButtonsColor();
+            item = settings->signParenButtonsColorItem();
+            break;
+        case RoleAdvanced:
+            configured = KCalcSettings::advancedButtonsColor();
+            item = settings->advancedButtonsColorItem();
+            break;
+        case RoleNumber:
+            configured = KCalcSettings::numberButtonsColor();
+            item = settings->numberButtonsColorItem();
+            break;
+        case RoleComma:
+            configured = KCalcSettings::commaButtonsColor();
+            item = settings->commaButtonsColorItem();
+            break;
+        }
+        return (dark && item && item->isDefault()) ? darkColorFor(role) : configured;
     };
 
     auto applyColor = [&](const QColor &color, const QList<QAbstractButton *> &buttons) {
         const QString css = cssFor(color);
+        const QColor textColor = keyTextColorFor(color);
         for (QAbstractButton *btn : buttons) {
+            // KCalcButton paints its own label -- it lays the text out through a QTextDocument
+            // to get the rich-text markup of keys like x^2 -- so the stylesheet's color: never
+            // reaches it and the color has to be pushed in. setTextColor() existed for this and
+            // had no caller at all, which is why every label was drawn in the default black:
+            // correct-looking on the light keypad by luck, unreadable the moment a key is dark.
+            // Set before the stylesheet, so the repaint that one triggers already has it.
+            if (auto *const calcButton = qobject_cast<KCalcButton *>(btn)) {
+                calcButton->setTextColor(textColor);
+            }
             btn->setStyleSheet(css);
         }
     };
@@ -2585,8 +2739,10 @@ void KCalculator::setColors()
     // color value. Rounding the keys made that impossible to preserve (see the note above),
     // so they are painted like every other key now -- which also means the isDefault()
     // branch that used to guard the styling is gone: default or not, the stored color is
-    // applied. Do not reach for palette().button() here either: on this theme it yields a
-    // dark shade that has nothing to do with how the keypad actually renders.
+    // applied. Note the distinction with the scheme detection above: reading the palette's
+    // Window LUMINANCE to learn whether we are drawn light or dark is sound, because that is
+    // the surface the keys sit on. Taking palette().button() as a key FILL is not, and stays
+    // banned: it is a value the theme picked for a native button, which these are not.
 
     // fork color scheme: color-code buttons by role, each role independently
     // configurable in Settings > Colors (these roles instead of KCalc's original
@@ -2594,20 +2750,20 @@ void KCalculator::setColors()
     // Always applied, independent of "Follow system theme" (that toggle only
     // affects the LCD display colors below) -- differentiating keys by color is
     // this fork's whole point, not an opt-in extra.
-    applyColor(KCalcSettings::constantsButtonsColor(), m_constButtons);
-    applyColor(KCalcSettings::clearButtonsColor(), {pbAllClear, pbClear});
-    applyColor(KCalcSettings::resultButtonsColor(), {pbEqual});
-    applyColor(KCalcSettings::plusMinusButtonsColor(), {pbPlus, pbMinus});
-    applyColor(KCalcSettings::mulDivButtonsColor(), {pbMultiplication, pbDivision});
-    applyColor(KCalcSettings::percentSqrtButtonsColor(), {pbPercent, pbSqrt});
-    applyColor(KCalcSettings::signParenButtonsColor(), {pbPlusMinus, pbParenOpen, pbParenClose});
+    applyColor(roleColor(RoleConstants), m_constButtons);
+    applyColor(roleColor(RoleClear), {pbAllClear, pbClear});
+    applyColor(roleColor(RoleResult), {pbEqual});
+    applyColor(roleColor(RolePlusMinus), {pbPlus, pbMinus});
+    applyColor(roleColor(RoleMulDiv), {pbMultiplication, pbDivision});
+    applyColor(roleColor(RolePercentSqrt), {pbPercent, pbSqrt});
+    applyColor(roleColor(RoleSignParen), {pbPlusMinus, pbParenOpen, pbParenClose});
 
     QList<QAbstractButton *> advancedButtons = m_scientificButtons + m_statButtons + m_logicButtons;
     advancedButtons += {pbShift, pbBackspace, pbMemStore, pbMemClear, pbMemPlusMinus, pbMemRecall, pbMod, pbReci, pbFactorial, pbSquare, pbPower, pbEE};
     for (int i = 10; i < 16; ++i) {
         advancedButtons += m_numButtonGroup->button(i);
     }
-    applyColor(KCalcSettings::advancedButtonsColor(), advancedButtons);
+    applyColor(roleColor(RoleAdvanced), advancedButtons);
 
     // digits and the decimal separator are left unstyled by default (their color
     // entries default to the theme's own button color), but are still individually
@@ -2616,8 +2772,8 @@ void KCalculator::setColors()
     for (int i = 0; i < 10; ++i) {
         digitButtons += m_numButtonGroup->button(i);
     }
-    applyColor(KCalcSettings::numberButtonsColor(), digitButtons);
-    applyColor(KCalcSettings::commaButtonsColor(), {pbPeriod});
+    applyColor(roleColor(RoleNumber), digitButtons);
+    applyColor(roleColor(RoleComma), {pbPeriod});
 }
 
 //------------------------------------------------------------------------------
@@ -2781,6 +2937,10 @@ void KCalculator::setBitsetLayoutActive(bool active)
 //------------------------------------------------------------------------------
 bool KCalculator::event(QEvent *e)
 {
+    // setColors() restyles every key, which can bring us straight back here; without this the
+    // first palette swap would recurse instead of repainting.
+    static bool recoloring = false;
+
     switch (e->type()) {
     case QEvent::ApplicationFontChange:
         setBaseFont(KCalcSettings::buttonFont());
@@ -2788,7 +2948,18 @@ bool KCalculator::event(QEvent *e)
         updateGeometry();
         break;
     case QEvent::ApplicationPaletteChange:
-        setColors();
+    case QEvent::PaletteChange:
+        // Both, and PaletteChange is the one that matters. Measured: when the platform theme
+        // swaps the palette shortly after startup, ApplicationPaletteChange is delivered
+        // FIRST and palette() still returns the OLD colors at that point; PaletteChange
+        // follows in the same millisecond, carrying the new one. Listening only to the
+        // former -- as this did -- meant the keypad was recolored against a palette that no
+        // longer existed, which is why querying the theme here used to give nonsense.
+        if (!recoloring) {
+            recoloring = true;
+            setColors();
+            recoloring = false;
+        }
         break;
     default:
         break;
