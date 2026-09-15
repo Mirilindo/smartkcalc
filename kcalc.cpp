@@ -471,8 +471,14 @@ void KCalculator::setupNumericKeypad()
     connect(pbPlus, &KCalcButton::clicked, this, &KCalculator::slotPlusclicked);
     connect(this, &KCalculator::switchShowAccels, pbPlus, &KCalcButton::slotSetAccelDisplayMode);
 
-    // set decimal separator from locale
-    pbPeriod->setText(QString(QLocale().decimalPoint()));
+    // Set decimal separator from locale. addMode() rather than setText(): the key's NORMAL-mode
+    // label has to be the locale's separator, not just its current text. KCalcButton::setText()
+    // records that label only when it is still empty, and kcalc.ui has already filled it with a
+    // literal "." by then -- so with setText() the two disagree, and anything that restores the
+    // label from the mode puts the "." back. Holding Ctrl does exactly that (it swaps every
+    // label for its shortcut and restores on release), which left the key reading "." for good
+    // in every locale that does not use a point.
+    pbPeriod->addMode(ModeNormal, QString(QLocale().decimalPoint()), i18n("Decimal point"));
     pbPeriod->setShortcut(QString(QLocale().decimalPoint()));
 
     // add shortcut for the other decimal separator (point or comma)
