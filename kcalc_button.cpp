@@ -114,7 +114,10 @@ void KCalcButton::slotSetAccelDisplayMode(bool flag)
     // save shortcut, because setting label erases it
     QKeySequence currentShortcut = shortcut();
 
-    if (flag) {
+    // Eleven keys have no shortcut at all (square root, XOR, the memory and statistics keys).
+    // Swapping their label for an empty string blanks them out entirely while Ctrl is held --
+    // a hint that erases the very thing it is meant to annotate. They keep their label instead.
+    if (flag && !shortcut().isEmpty()) {
         setText(shortcut().toString(QKeySequence::NativeText));
     } else {
         setText(m_mode[m_modeFlags].label);
