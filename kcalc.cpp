@@ -800,6 +800,8 @@ void KCalculator::slotBaseSelected()
         return;
     }
 
+    input_display->setNumberBase(m_baseMode);
+
     // Enable the buttons available in this base
     for (int i = 0; i < currentBase; ++i) {
         (m_numButtonGroup->buttons().at(i))->setEnabled(true);
@@ -2998,7 +3000,9 @@ int main(int argc, char *argv[])
     parser.process(app);
     aboutData.processCommandLine(&parser);
 
-    KNumber::setGroupSeparator(QLocale().groupSeparator());
+    // KNumber only stores this; nothing in knumber/ reads it back today. Kept in sync with
+    // the formatter's separator anyway, so the day something does read it, it is the right one.
+    KNumber::setGroupSeparator(KCalcNumberFormatter::GroupSeparator);
     KNumber::setDecimalSeparator(QLocale().decimalPoint());
 
     auto *calc = new KCalculator(nullptr);

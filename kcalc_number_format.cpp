@@ -7,6 +7,10 @@
 
 #include "kcalc_settings.h"
 
+#include <QRegularExpression>
+
+const QString KCalcNumberFormatter::GroupSeparator = QStringLiteral(" ");
+
 // KCalcNumberFormatter
 QString KCalcNumberFormatter::formatNumber(const QString &string, const KCalcNumberBase base)
 {
@@ -65,12 +69,11 @@ QString KCalcNumberFormatter::formatDecimalNumber(QString string, bool explicitG
             }
         }
 
-        const auto groupSeparator = locale.groupSeparator();
         const int groupSize = 3;
 
         string.reserve(string.length() + (pos - 1) / groupSize);
         while ((pos -= groupSize) > firstDigitPos) {
-            string.insert(pos, groupSeparator);
+            string.insert(pos, GroupSeparator);
         }
     }
 
@@ -104,11 +107,70 @@ QString KCalcNumberFormatter::groupDigits(const QString &displayString, const ui
 
     for (int i = stringLength; i > 0; i--) {
         if (i % numDigits == 0 && i != stringLength) {
-            tmpDisplayString = tmpDisplayString + QLatin1Char(' ');
+            tmpDisplayString = tmpDisplayString + GroupSeparator;
         }
 
         tmpDisplayString = tmpDisplayString + displayString[stringLength - i];
     }
 
     return tmpDisplayString;
+}
+
+// Removes the grouping separators from a free-form expression, leaving the bare literals.
+QString KCalcNumberFormatter::stripGrouping(const QString &text)
+{
+    // A grouping space is recognizable because it always touches a digit without touching a
+    // letter: operator spacing (" mod ", " and ", ...) uses a thin space and in any case sits
+    // against letters. Matching on one side only -- "strictly between two digits" -- would miss
+    // a separator whose left-hand digits have since been deleted ("1 234" minus its "1" leaves
+    // " 234"), and such an orphan would then never be cleaned up again.
+    static const QRegularExpression groupingSpaceRegex(QStringLiteral("(?<![A-Za-z]) (?=\\d)|(?<=\\d) (?![A-Za-z])"));
+    QString raw = text;
+    raw.remove(groupingSpaceRegex);
+    return raw;
+}
+
+// Groups the digits of every plain decimal number literal found in a free-form expression
+// (e.g. the input line, which can contain multiple numbers, operators and function names),
+// leaving fractional digits, exponent digits, and everything else untouched. Used to keep
+// the input line grouped live, mirroring what formatDecimalNumber() does for a single result.
+QString KCalcNumberFormatter::groupDecimalExpression(const QString &text)
+{
+    QString raw = stripGrouping(text);
+
+    if (!KCalcSettings::groupDigits()) {
+        return raw;
+    }
+
+    static const QRegularExpression digitsRunRegex(QStringLiteral("\\d+"));
+    QString result;
+    result.reserve(raw.size() + raw.size() / 3);
+    int lastEnd = 0;
+    auto it = digitsRunRegex.globalMatch(raw);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch match = it.next();
+        const int start = match.capturedStart();
+        result += raw.mid(lastEnd, start - lastEnd);
+
+        const QString run = match.captured();
+        bool groupable = true;
+        if (start > 0) {
+            const QChar prev = raw.at(start - 1);
+            if (prev == QLatin1Char('.') || prev == QLatin1Char(',')) {
+                groupable = false; // fractional part, never grouped
+            } else if (prev == QLatin1Char('+') || prev == QLatin1Char('-')) {
+                if (start > 1 && (raw.at(start - 2) == QLatin1Char('e') || raw.at(start - 2) == QLatin1Char('E'))) {
+                    groupable = false; // signed exponent
+                }
+            } else if (prev == QLatin1Char('e') || prev == QLatin1Char('E')) {
+                groupable = false; // exponent
+            }
+        }
+
+        result += groupable ? groupDigits(run, 3) : run;
+        lastEnd = match.capturedEnd();
+    }
+    result += raw.mid(lastEnd);
+
+    return result;
 }

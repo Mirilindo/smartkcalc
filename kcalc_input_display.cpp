@@ -5,6 +5,10 @@
 
 #include "kcalc_input_display.h"
 
+#include "kcalc_number_format.h"
+
+#include <QSignalBlocker>
+
 //------------------------------------------------------------------------------
 // Name: KCalcInputDisplay
 // Desc: constructor
@@ -16,6 +20,11 @@ KCalcInputDisplay::KCalcInputDisplay(QWidget *parent)
     , m_hasResult(false)
 {
     setFrame(false);
+
+    // Connected here (rather than by the owner) so it always runs before any external
+    // slot connected to textChanged() later (e.g. KCalculator::slotInputChanged), and
+    // so it also covers keyboard typing, not just button clicks.
+    connect(this, &QLineEdit::textChanged, this, &KCalcInputDisplay::regroupDigits);
 }
 
 //------------------------------------------------------------------------------
@@ -214,6 +223,92 @@ void KCalcInputDisplay::focusInEvent(QFocusEvent *e)
     QLineEdit::focusInEvent(e);
     slotClearOverwrite();
     clearHasResult();
+}
+
+//------------------------------------------------------------------------------
+// Name: setNumberBase
+// Desc: called by the owner whenever the numeral system changes; digit grouping
+//       while typing only makes sense (and is only implemented) for decimal
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::setNumberBase(int base)
+{
+    m_numberBase = base;
+
+    const QString before = text();
+    regroupDigits();
+    if (text() != before) {
+        // regroupDigits() splices with its own signals blocked (see there), which is right
+        // when it runs from inside a textChanged emission but leaves a change made from here
+        // unannounced -- so say it explicitly rather than rely on the caller doing it.
+        Q_EMIT textChanged(text());
+    }
+}
+
+//------------------------------------------------------------------------------
+// Name: regroupDigits
+// Desc: keeps every decimal number literal in the (possibly multi-number)
+//       expression grouped by thousands while the user types, using a minimal
+//       splice (common prefix/suffix) so undo/redo and the cursor position stay
+//       sane instead of resetting the whole line on every keystroke
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::regroupDigits()
+{
+    if (m_reformatting) {
+        return;
+    }
+
+    const QString rawText = text();
+    // Outside base 10 there is nothing to group -- but the separators left over from decimal
+    // input must still go, or a base switch would leave them in place and the parser would
+    // read the literal as two numbers ("1 234" typed in Dec, then ABCD appended in Hex).
+    const QString formatted = m_numberBase == 10 ? KCalcNumberFormatter::groupDecimalExpression(rawText) //
+                                                 : KCalcNumberFormatter::stripGrouping(rawText);
+    if (formatted == rawText) {
+        return;
+    }
+
+    const int oldCursor = cursorPosition();
+
+    int prefixLen = 0;
+    const int minLen = qMin(rawText.length(), formatted.length());
+    while (prefixLen < minLen && rawText.at(prefixLen) == formatted.at(prefixLen)) {
+        ++prefixLen;
+    }
+
+    int suffixLen = 0;
+    const int maxSuffix = minLen - prefixLen;
+    while (suffixLen < maxSuffix && rawText.at(rawText.length() - 1 - suffixLen) == formatted.at(formatted.length() - 1 - suffixLen)) {
+        ++suffixLen;
+    }
+
+    const int oldMidStart = prefixLen;
+    const int oldMidEnd = rawText.length() - suffixLen;
+    const QString replacement = formatted.mid(prefixLen, formatted.length() - suffixLen - prefixLen);
+
+    {
+        // The splice must not re-emit textChanged from inside this very slot: the emission
+        // that called us carries on to the slots connected after us once we return, and by
+        // then text() already holds the regrouped string. Without this, everything downstream
+        // (KCalculator::slotInputChanged, i.e. a full parse and evaluation) ran twice per
+        // regrouping keystroke, the second time with a stale signal argument. Blocking an
+        // emission already under way is not possible, which is exactly what makes this safe.
+        const QSignalBlocker blocker(this);
+        m_reformatting = true;
+        setSelection(oldMidStart, oldMidEnd - oldMidStart);
+        insert(replacement);
+        m_reformatting = false;
+    }
+
+    const int delta = formatted.length() - rawText.length();
+    int newCursor;
+    if (oldCursor <= oldMidStart) {
+        newCursor = oldCursor;
+    } else if (oldCursor >= oldMidEnd) {
+        newCursor = oldCursor + delta;
+    } else {
+        newCursor = oldMidStart + replacement.length();
+    }
+    setCursorPosition(newCursor);
 }
 
 #include "moc_kcalc_input_display.cpp"

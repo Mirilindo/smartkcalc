@@ -20,6 +20,7 @@ public:
     void insertToken(const QString &token);
     void insertTokenNumeric(const QString &token);
     void insertTokenFunction(const QString &token);
+    void setNumberBase(int base);
 
 public Q_SLOTS:
     void reset(bool clearRedoUndo = false);
@@ -38,9 +39,12 @@ protected:
     void focusInEvent(QFocusEvent *e) override;
 
 private Q_SLOTS:
+    void regroupDigits();
 
 private:
     bool m_overwrite;
     bool m_hardOverwrite;
     bool m_hasResult;
+    int m_numberBase = 10;
+    bool m_reformatting = false;
 };

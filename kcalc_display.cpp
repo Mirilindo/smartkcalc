@@ -172,20 +172,22 @@ void KCalcDisplay::slotCopy()
     QString txt = m_text;
 
     switch (m_numBase) {
+    // Every base groups with KCalcNumberFormatter::GroupSeparator (groupDigits() and
+    // formatDecimalNumber() both use it), so every base strips the same thing here.
     case NbHex:
         txt.prepend(QLatin1String("0x"));
-        txt.remove(QLatin1Char(' '));
+        txt.remove(KCalcNumberFormatter::GroupSeparator);
         break;
     case NbBinary:
         txt.prepend(QLatin1String("0b"));
-        txt.remove(QLatin1Char(' '));
+        txt.remove(KCalcNumberFormatter::GroupSeparator);
         break;
     case NbOctal:
         txt.prepend(QLatin1String("0o"));
-        txt.remove(QLatin1Char(' '));
+        txt.remove(KCalcNumberFormatter::GroupSeparator);
         break;
     case NbDecimal:
-        txt.remove(QLocale().groupSeparator());
+        txt.remove(KCalcNumberFormatter::GroupSeparator);
         break;
     }
 
@@ -446,10 +448,11 @@ void KCalcDisplay::setStatusText(int i, const QString &text)
 void KCalcDisplay::updateDisplay()
 {
     QString txt = m_text;
+    // Strip both: the stray spaces the value may carry, and the group separator -- which is
+    // a plain space today, so the second remove() is currently redundant. It is spelled out
+    // anyway, so that changing GroupSeparator cannot quietly leave separators in the value.
     txt.remove(QLatin1Char(' '));
-    if (m_numBase == NbDecimal) {
-        txt.remove(QLocale().groupSeparator());
-    }
+    txt.remove(KCalcNumberFormatter::GroupSeparator);
 
     setText(KCalcNumberFormatter::formatNumber(txt, m_numBase));
 }
