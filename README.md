@@ -73,6 +73,9 @@ goes to the KCalc authors and the KDE community — see the in-app *About* dialo
 author list. The keypad layout and the colour work in this fork are by
 [mirilindo](https://github.com/mirilindo).
 
+KDE® is a registered trademark of KDE e.V. SmartKCalc is an independent project, not affiliated
+with or endorsed by KDE.
+
 ## Links
 
 * [Code repository](https://github.com/mirilindo/smartkcalc)
