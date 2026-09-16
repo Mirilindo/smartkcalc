@@ -174,6 +174,61 @@ private Q_SLOTS:
         QCOMPARE(formatted, QS("DE AD BE EF"));
     }
 
+    // ------------------------------------------------- SI grouping in science mode
+
+    // The fraction is grouped only in science mode, and then on BOTH sides with the SI
+    // separator -- never the locale's. Grouping the fraction while the integer part kept the
+    // locale separator would render "1,234,567.891 234 567" in en_US, a form the SI forbids
+    // precisely because the comma is ambiguous.
+    void testScienceModeGroupsTheFractionTheSiWay()
+    {
+        const QChar si(0x202f); // narrow no-break space
+        const QLocale previous = QLocale();
+        const auto previousMode = KCalcSettings::calculatorMode();
+
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        KCalcSettings::setCalculatorMode(KCalcSettings::EnumCalculatorMode::science);
+        const QString formatted = KCalcNumberFormatter::formatNumber(QS("1234567.891234567"), NbDecimal);
+
+        KCalcSettings::setCalculatorMode(previousMode);
+        QLocale::setDefault(previous);
+
+        QCOMPARE(formatted, QS("1") + si + QS("234") + si + QS("567.891") + si + QS("234") + si + QS("567"));
+    }
+
+    // Every other mode keeps the locale's own grouping, integer part only.
+    void testOtherModesLeaveTheFractionAlone()
+    {
+        const QLocale previous = QLocale();
+        const auto previousMode = KCalcSettings::calculatorMode();
+
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        KCalcSettings::setCalculatorMode(KCalcSettings::EnumCalculatorMode::simple);
+        const QString formatted = KCalcNumberFormatter::formatNumber(QS("1234567.891234567"), NbDecimal);
+
+        KCalcSettings::setCalculatorMode(previousMode);
+        QLocale::setDefault(previous);
+
+        QCOMPARE(formatted, QS("1,234,567.891234567"));
+    }
+
+    // The exponent is a magnitude, not a quantity: grouping must stop at the 'e'.
+    void testScienceGroupingStopsAtTheExponent()
+    {
+        const QChar si(0x202f);
+        const QLocale previous = QLocale();
+        const auto previousMode = KCalcSettings::calculatorMode();
+
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        KCalcSettings::setCalculatorMode(KCalcSettings::EnumCalculatorMode::science);
+        const QString formatted = KCalcNumberFormatter::formatNumber(QS("1.23456789e+42"), NbDecimal);
+
+        KCalcSettings::setCalculatorMode(previousMode);
+        QLocale::setDefault(previous);
+
+        QCOMPARE(formatted, QS("1.234") + si + QS("567") + si + QS("89e+42"));
+    }
+
     // ---------------------------------------------------------------- key labels
 
     // Guards the Ctrl relabelling bug: holding Ctrl swaps a key's label for its shortcut and

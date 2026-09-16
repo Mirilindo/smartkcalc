@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 
 const QString KCalcNumberFormatter::InputGroupSeparator = QStringLiteral(" ");
+const QString KCalcNumberFormatter::SiGroupSeparator = QStringLiteral("\u202F"); // narrow no-break space
 
 QString KCalcNumberFormatter::displayGroupSeparator()
 {
@@ -56,6 +57,31 @@ QString KCalcNumberFormatter::formatDecimalNumber(QString string, bool explicitG
     string.replace(QLatin1Char('.'), locale.decimalPoint());
 
     if (explicitGrouping && !(locale.numberOptions() & QLocale::OmitGroupSeparator)) {
+        // Science mode alone follows the SI: groups of three on BOTH sides of the decimal
+        // marker. It is deliberately all-or-nothing -- grouping the fraction while the
+        // integer part still used the locale separator would produce "1,234,567.891 234 567"
+        // in en_US, which the SI forbids precisely because it is ambiguous. So the separator
+        // below is the SI one for the whole number, not just for the fraction.
+        const bool si = KCalcSettings::calculatorMode() == KCalcSettings::EnumCalculatorMode::science;
+        const QString separator = si ? SiGroupSeparator : displayGroupSeparator();
+        const int groupSize = 3;
+
+        // The fraction is grouped FIRST, left to right: every insertion lands after the
+        // decimal marker, so the integer part's indices below stay valid.
+        if (si) {
+            const int dot = string.indexOf(locale.decimalPoint());
+            if (dot >= 0) {
+                int end = string.indexOf(QLatin1Char('e'), dot);
+                if (end < 0) {
+                    end = string.length();
+                }
+                for (int p = dot + 1 + groupSize; p < end; p += groupSize + separator.length()) {
+                    string.insert(p, separator);
+                    end += separator.length();
+                }
+            }
+        }
+
         // find position after last digit
         int pos = string.indexOf(locale.decimalPoint());
         if (pos < 0) {
@@ -77,11 +103,9 @@ QString KCalcNumberFormatter::formatDecimalNumber(QString string, bool explicitG
             }
         }
 
-        const int groupSize = 3;
-
         string.reserve(string.length() + (pos - 1) / groupSize);
         while ((pos -= groupSize) > firstDigitPos) {
-            string.insert(pos, displayGroupSeparator());
+            string.insert(pos, separator);
         }
     }
 

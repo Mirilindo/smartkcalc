@@ -31,6 +31,14 @@ public:
     // 1234 as "1,234" would parse as 1.234, and fr_FR's own U+202F is not skipped either.
     static const QString InputGroupSeparator;
 
+    // The SI (BIPM) separator, used for the RESULT in science mode only. The SI groups by
+    // three on BOTH sides of the decimal marker and forbids the comma as a thousands
+    // separator -- so it cannot be mixed with the locale's own separator, or en_US would
+    // render "1,234,567.891 234 567", a form that exists in no standard. In science mode it
+    // therefore replaces the locale separator on both sides, which costs nothing in fr_FR
+    // (whose separator is already U+202F) and is the whole point in en_US.
+    static const QString SiGroupSeparator;
+
     static QString formatNumber(const QString &string, KCalcNumberBase base);
     static QString formatDecimalNumber(QString string, bool explicitGrouping);
     static QString groupDigits(const QString &displayString, uint numDigits, const QString &separator);
