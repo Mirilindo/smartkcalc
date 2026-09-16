@@ -43,9 +43,9 @@
                           the least used, so they are the quietest — the previous default had
                           this inverted, with the advanced keys in the loudest orange.
 
-         Every value stays light on purpose: the stylesheet only sets the background, so the
-         label keeps the palette's (dark) text colour. Deeper, more saturated tones are only
-         possible once setColors() drives the text colour too — see CLAUDE.md, dark mode.
+         The stylesheet only sets the background: the label colour is computed per key from
+         its contrast against the fill (keyTextColorFor() in kcalc.cpp). That is what makes a
+         deep tier-1 fill safe, in the light scheme as in the dark one.
          All ten remain configurable in Settings > Colors; these are only the defaults.
 
          (Constants, digits and the separator used to default to KColorScheme(Button) instead,

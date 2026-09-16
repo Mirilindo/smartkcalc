@@ -102,8 +102,13 @@ QColor darkColorFor(int role)
     case RolePlusMinus:
     case RoleMulDiv:
         return QColor(0x35, 0x76, 0xb0); // one blue for the four arithmetic operations
+    // Red and green are deliberately matched in luminance (both ~0.165), exactly as the light
+    // palette matches #c0392b and #15794b (~0.143): the two loudest keys must carry the same
+    // weight. It is also what keeps their labels white -- at the earlier #35916a (0.221) the
+    // computed contrast tipped the other way and this one key wore a dark label, alone in a
+    // keypad of white ones. A tier-1 fill must stay below ~0.195 for the white label to win.
     case RoleResult:
-        return QColor(0x35, 0x91, 0x6a); // green, never the same as clear
+        return QColor(0x2d, 0x7f, 0x5c); // green, never the same as clear
     case RoleClear:
         return QColor(0xb3, 0x54, 0x50); // red
     case RolePercentSqrt:
