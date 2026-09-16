@@ -3,6 +3,19 @@
     <qresource prefix="/kxmlgui5/smartkcalc">
         <file>smartkcalcui.rc</file>
     </qresource>
+    <!-- The fork's own icon, carried IN the binary: QIcon::fromTheme() only finds it once
+         the app is installed into an icon theme, and this one is routinely run straight from
+         build/ on both machines. PNG rather than the SVG: rendering the SVG would need the
+         qt6-svg image plugin, which is not among our find_package() dependencies. -->
+    <qresource prefix="/icons/io.github.mirilindo.smartkcalc">
+        <file alias="16.png">icons/16-apps-io.github.mirilindo.smartkcalc.png</file>
+        <file alias="22.png">icons/22-apps-io.github.mirilindo.smartkcalc.png</file>
+        <file alias="32.png">icons/32-apps-io.github.mirilindo.smartkcalc.png</file>
+        <file alias="48.png">icons/48-apps-io.github.mirilindo.smartkcalc.png</file>
+        <file alias="64.png">icons/64-apps-io.github.mirilindo.smartkcalc.png</file>
+        <file alias="128.png">icons/128-apps-io.github.mirilindo.smartkcalc.png</file>
+        <file alias="256.png">icons/256-apps-io.github.mirilindo.smartkcalc.png</file>
+    </qresource>
     <qresource prefix="/kcalc">
         <file>scienceconstants.xml</file>
     </qresource>

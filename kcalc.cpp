@@ -17,6 +17,7 @@
 #include <QCursor>
 #include <QDomDocument>
 #include <QFile>
+#include <QIcon>
 #include <QKeyEvent>
 #include <QMenuBar>
 #include <QShortcut>
@@ -1816,7 +1817,7 @@ void KCalculator::showSettings()
     // general settings
     auto *const general = new General(nullptr);
     general->kcfg_Precision->setMaximum(maxprecision);
-    dialog->addPage(general, i18n("General"), QStringLiteral("accessories-calculator"), i18n("General Settings"));
+    dialog->addPage(general, i18n("General"), QStringLiteral("io.github.mirilindo.smartkcalc"), i18n("General Settings"));
 
     // font settings
     auto *const fonts = new Fonts(nullptr);
@@ -3208,10 +3209,28 @@ int main(int argc, char *argv[])
     aboutData.addAuthor(i18n("David Johnson"), QString(), QStringLiteral("david@usermode.org"));
     aboutData.addAuthor(i18n("Niklas Freund"), QString(), QStringLiteral("nalquas.dev@gmail.com"));
 
+    // 🔴 Without this the desktop file name is DERIVED, and derived wrong: KAboutData falls
+    // back to the homepage's domain reversed plus the component name, which gave
+    // "com.github.smartkcalc" -- measured as the window's app_id under KWin. No such .desktop
+    // exists, so the window was tied to no application at all: no icon, no pinning, no
+    // grouping in the task manager. Same family as the XMLGUI trap: renaming the app's
+    // identity means renaming every key derived from it.
+    aboutData.setDesktopFileName(QStringLiteral("io.github.mirilindo.smartkcalc"));
+
     KAboutData::setApplicationData(aboutData);
     KCrash::initialize();
 
-    QApplication::setWindowIcon(QIcon::fromTheme(QStringLiteral("accessories-calculator"), QApplication::windowIcon()));
+    // The fork's OWN icon. Upstream asks the theme for "accessories-calculator", the generic
+    // calculator icon -- which is precisely what made SmartKCalc indistinguishable from KCalc,
+    // here in the title bar as it once did in the launcher. The theme lookup only succeeds once
+    // installed, so the in-binary copies (kcalc.qrc) are the fallback.
+    QIcon appIcon = QIcon::fromTheme(QStringLiteral("io.github.mirilindo.smartkcalc"));
+    if (appIcon.isNull()) {
+        for (const int size : {16, 22, 32, 48, 64, 128, 256}) {
+            appIcon.addFile(QStringLiteral(":/icons/io.github.mirilindo.smartkcalc/%1.png").arg(size), QSize(size, size));
+        }
+    }
+    QApplication::setWindowIcon(appIcon);
 
     QCommandLineParser parser;
     aboutData.setupCommandLine(&parser);

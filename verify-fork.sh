@@ -116,6 +116,34 @@ else
         "a generic theme name makes SmartKCalc and KCalc indistinguishable in a launcher"
 fi
 
+# The window's app_id comes from the desktop file name, and KAboutData DERIVES it when it is
+# not set -- from the homepage's domain reversed, which gave "com.github.smartkcalc": a name no
+# .desktop carries, so the window was tied to no application at all (no icon, no pinning).
+if grep -q "setDesktopFileName(QStringLiteral(\"$APP_ID\"))" "$SRC_DIR/kcalc.cpp"; then
+    ok "the app declares its desktop file name (the window's app_id)"
+else
+    bad "kcalc.cpp does not call setDesktopFileName(\"$APP_ID\")" \
+        "without it KAboutData derives one from the homepage domain and the app_id matches no .desktop"
+fi
+
+# The title bar icon is set in code, independently of the desktop file checked above.
+if grep -q "setWindowIcon" "$SRC_DIR/kcalc.cpp" \
+   && ! grep -q "QStringLiteral(\"accessories-calculator\")" "$SRC_DIR/kcalc.cpp"; then
+    ok "the window icon is the fork's own, not the generic theme one"
+else
+    bad "kcalc.cpp still asks the theme for \"accessories-calculator\"" \
+        "that is KCalc's icon: it put KCalc's logo in SmartKCalc's title bar"
+fi
+
+# Run straight from build/ on both machines, so the theme lookup often fails: the icon has to
+# be carried in the binary too.
+if grep -q "icons/io.github.mirilindo.smartkcalc" "$SRC_DIR/kcalc.qrc"; then
+    ok "the icon is embedded in the binary as a fallback"
+else
+    bad "kcalc.qrc does not embed the icon" \
+        "QIcon::fromTheme() only finds it once installed; uninstalled runs would have no icon"
+fi
+
 if grep -q 'ecm_install_icons' "$SRC_DIR/CMakeLists.txt" && ! grep -q 'if *( *INSTALL_ICONS *)' "$SRC_DIR/CMakeLists.txt"; then
     ok "icons are installed unconditionally"
 else
