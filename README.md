@@ -34,7 +34,8 @@ from the contrast of its own fill, so a colour picked by hand stays readable eit
 **Thousands grouped while you type,** not only in the result — `1234567` becomes `1 234 567` as
 it is entered, for every number in the expression, leaving decimals and exponents alone. The
 result follows `LC_NUMERIC`, so it reads `1,234,567.89` in an en_US locale and `1 234 567,89`
-in a French one.
+in a French one. In Science mode it follows the SI instead, with groups of three on *both* sides
+of the decimal marker: `1 234 567.891 234`.
 
 **A rearranged Simple keypad:** parentheses, clear and result keys placed for a more familiar
 reach, and consistent column and row spacing.

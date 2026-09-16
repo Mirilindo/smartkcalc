@@ -24,7 +24,8 @@
       key, so a colour picked by hand stays readable in either scheme.</li>
       <li>Thousands are grouped while you type, not only in the result, for every number in
       the expression. The result follows the locale, so it reads 1,234,567.89 or
-      1 234 567,89 depending on where you are.</li>
+      1 234 567,89 depending on where you are. In Science mode it follows the SI instead, grouping
+      digits by three on both sides of the decimal marker.</li>
       <li>The Simple mode keypad is rearranged for a more familiar layout, with consistent
       column and row spacing.</li>
     </ul>
@@ -41,6 +42,22 @@
   </provides>
   <launchable type="desktop-id">io.github.mirilindo.smartkcalc.desktop</launchable>
   <releases>
+    <release version="1.0.0" date="2026-09-21">
+      <description>
+        <p>First public release.</p>
+        <ul>
+          <li>Keys colour-coded by role on four tiers, with a matching dark palette that
+          follows the desktop scheme, live.</li>
+          <li>Key labels coloured from the contrast of their own key.</li>
+          <li>Thousands grouped while typing; results follow the locale, and the SI in
+          Science mode.</li>
+          <li>Rearranged Simple mode keypad.</li>
+          <li>Holding Ctrl no longer leaves the decimal key showing a point, and keys without
+          a shortcut keep their label while it is held.</li>
+          <li>Its own icon and application id, so it installs alongside KCalc.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-07-21">
       <description>
         <p>First SmartKCalc release: rearranged Simple mode keypad, color-coded buttons,
