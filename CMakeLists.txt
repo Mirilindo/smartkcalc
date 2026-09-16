@@ -170,7 +170,7 @@ if(BUILD_TESTING)
 endif()
 
 # Les catalogues de traduction ne sont PAS installés, et c'est sans perte : le domaine
-# i18n reste volontairement "kcalc" (cf. CLAUDE.md), donc l'appli charge tout simplement
+# i18n reste volontairement "kcalc", donc l'appli charge tout simplement
 # /usr/share/locale/<lang>/LC_MESSAGES/kcalc.mo fourni par le paquet KCalc officiel quand
 # il est présent, et retombe sur l'anglais sinon. Les installer ici produirait 78 conflits
 # de fichiers pacman avec ce même paquet, pour des fichiers rigoureusement identiques.

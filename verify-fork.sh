@@ -68,9 +68,40 @@ push_url=$(cd "$SRC_DIR" && git remote get-url --push upstream 2>/dev/null || ec
 if [[ "$push_url" == *"DISABLED"* ]]; then
     ok "git push upstream is disabled ($push_url)"
 elif [[ -z "$push_url" ]]; then
-    skip "no upstream remote configured"
+    # A skip here once hid a clone where KDE was still "origin" with a live push URL: on a
+    # safety check, "could not tell" has to read as a failure.
+    bad "no upstream remote configured" \
+        "is KDE still named origin? git remote rename origin upstream && git remote set-url --push upstream DISABLED_no_push_to_kde"
 else
     bad "git push upstream is LIVE: $push_url" "this fork must never be pushed to invent.kde.org"
+fi
+
+# ---------------------------------------------------------------------------------------------
+section "Safety: what the public history carries"
+# .git/ is not synchronised between machines, so identity and history are per clone: each one
+# has to be checked where it is, before anything is pushed from it.
+readonly PUBLIC_EMAIL="294908613+Mirilindo@users.noreply.github.com"
+fork_base=$(cd "$SRC_DIR" && git merge-base HEAD upstream/master 2>/dev/null || echo "")
+if [[ -z "$fork_base" ]]; then
+    bad "cannot find where the fork starts (no upstream/master)" "git fetch upstream"
+else
+    foreign=$(cd "$SRC_DIR" && git log "$fork_base..HEAD" --format='%ae%n%ce' | sort -u | grep -vxF "$PUBLIC_EMAIL" || true)
+    if [[ -z "$foreign" ]]; then
+        ok "every fork commit is signed with the GitHub noreply address"
+    else
+        bad "fork commits carry another address: $(echo "$foreign" | tr '\n' ' ')" \
+            "an email in a pushed history is permanent; rewrite before pushing"
+    fi
+    if (cd "$SRC_DIR" && git log "$fork_base..HEAD" --format='%B' | grep -q '^Claude-Session:'); then
+        bad "commit messages carry Claude-Session trailers" "they link to a private conversation"
+    else
+        ok "no Claude-Session trailer in the fork's commit messages"
+    fi
+    if (cd "$SRC_DIR" && git log "$fork_base..HEAD" --format='%h' -- CLAUDE.md | grep -q .); then
+        bad "CLAUDE.md appears in the fork's history" "the development notes are private"
+    else
+        ok "CLAUDE.md is not in the fork's history"
+    fi
 fi
 
 # ---------------------------------------------------------------------------------------------

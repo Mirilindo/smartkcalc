@@ -29,3 +29,9 @@ CMakeLists.txt.user*
 .idea
 /cmake-build*
 .vscode/
+
+# Claude Code local state (this repository is meant to go public)
+.claude/
+
+# Development notes, kept out of the public repository
+CLAUDE.md

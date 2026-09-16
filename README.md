@@ -72,9 +72,6 @@ goes to the KCalc authors and the KDE community — see the in-app *About* dialo
 author list. The keypad layout and the colour work in this fork are by
 [mirilindo](https://github.com/mirilindo).
 
-`CLAUDE.md` holds the development notes: the reasoning behind each change and the traps found
-along the way. It is written in French, and aimed at whoever works on the code next.
-
 ## Links
 
 * [Code repository](https://github.com/mirilindo/smartkcalc)
