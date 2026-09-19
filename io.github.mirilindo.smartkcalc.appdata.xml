@@ -43,7 +43,7 @@
   </provides>
   <launchable type="desktop-id">io.github.mirilindo.smartkcalc.desktop</launchable>
   <releases>
-    <release version="1.0.0" date="2026-09-21">
+    <release version="1.0.0" date="2026-09-19">
       <description>
         <p>First public release.</p>
         <ul>
@@ -66,5 +66,23 @@
       </description>
     </release>
   </releases>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Simple mode, light scheme</caption>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/simple-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Simple mode, dark scheme</caption>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/simple-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Science mode, with SI digit grouping</caption>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/science-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Science mode, dark scheme</caption>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/science-dark.png</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
 </component>
