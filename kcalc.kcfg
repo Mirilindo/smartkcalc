@@ -38,15 +38,21 @@
                           digits without being mistaken for one.
          3. Operators     + - * / share a single calm blue. One hue for the four arithmetic
                           operations means they are found as a group, not one by one.
-         4. Everything    percent/root, sign/parens, then the scientific, statistics, logic,
-            else          hex and memory keys: neutral greys, progressively duller. They are
-                          the least used, so they are the quietest — the previous default had
-                          this inverted, with the advanced keys in the loudest orange.
+         4. Everything    percent/root, sign/parens, then the keys of the science,
+            else          statistics and numeral modes: the least used, so the quietest — the
+                          previous default had this inverted, with the advanced keys in the
+                          loudest orange. Those advanced keys are split into FAMILIES
+                          (functions, memory, statistics, logic), each with a soft tint of its
+                          own: same lightness as the tier-4 grey and low chroma (OKLCH
+                          L 0.855 / C 0.045 here, L 0.37 in the dark palette), so that only
+                          the HUE changes and the tiers above stay louder. One grey for the
+                          whole left pad made those modes a wall of identical keys.
+                          The hex digits A-F are DIGITS in base 16 and take the digit colour.
 
          The stylesheet only sets the background: the label colour is computed per key from
          its contrast against the fill (keyTextColorFor() in kcalc.cpp). That is what makes a
          deep tier-1 fill safe, in the light scheme as in the dark one.
-         All ten remain configurable in Settings > Colors; these are only the defaults.
+         All of them remain configurable in Settings > Colors; these are only the defaults.
 
          (Constants, digits and the separator used to default to KColorScheme(Button) instead,
          i.e. "whatever the theme uses for buttons". That query is unreliable: evaluated once,
@@ -82,8 +88,24 @@
       <default>#d5dde5</default>
     </entry>
     <entry name="AdvancedButtonsColor" type="Color">
-      <label>The color of the scientific, statistic, logic, hex and memory buttons.</label>
+      <label>The color of the remaining utility buttons (Shift, backspace).</label>
       <default>#c3ccd5</default>
+    </entry>
+    <entry name="FunctionButtonsColor" type="Color">
+      <label>The color of the scientific function buttons (sin, log, x², x!, mod...).</label>
+      <default>#d6c9e8</default>
+    </entry>
+    <entry name="MemoryButtonsColor" type="Color">
+      <label>The color of the memory buttons (MS, MC, MR, M+).</label>
+      <default>#e1ccaf</default>
+    </entry>
+    <entry name="StatButtonsColor" type="Color">
+      <label>The color of the statistics buttons.</label>
+      <default>#aed9d8</default>
+    </entry>
+    <entry name="LogicButtonsColor" type="Color">
+      <label>The color of the logic buttons (AND, OR, XOR, shifts...).</label>
+      <default>#c0d7bb</default>
     </entry>
     <entry name="NumberButtonsColor" type="Color">
       <label>The color of the digit buttons (0-9).</label>

@@ -17,7 +17,8 @@
     <ul>
       <li>Keys are colour-coded by role on four tiers, carried by two independent signals:
       brightness says how much a key belongs to the number field, hue says what it does.
-      Clear is never the same colour as equals. All ten roles stay configurable in
+      Clear is never the same colour as equals, and the advanced keys come in soft families
+      of their own (functions, memory, statistics, logic). Every role stays configurable in
       Settings &gt; Colours.</li>
       <li>A dark scheme that follows the desktop, including a theme change made while the
       application is running. Each label's colour is computed from the contrast of its own
@@ -46,8 +47,8 @@
       <description>
         <p>First public release.</p>
         <ul>
-          <li>Keys colour-coded by role on four tiers, with a matching dark palette that
-          follows the desktop scheme, live.</li>
+          <li>Keys colour-coded by role on four tiers, the advanced keys by family, with a
+          matching dark palette that follows the desktop scheme, live.</li>
           <li>Key labels coloured from the contrast of their own key.</li>
           <li>Thousands grouped while typing; results follow the locale, and the SI in
           Science mode.</li>

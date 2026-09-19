@@ -87,6 +87,10 @@ enum KeyRole {
     RolePercentSqrt,
     RoleSignParen,
     RoleAdvanced,
+    RoleFunction,
+    RoleMemory,
+    RoleStat,
+    RoleLogic,
     RoleNumber,
     RoleComma
 };
@@ -116,6 +120,16 @@ QColor darkColorFor(int role)
     case RolePercentSqrt:
     case RoleSignParen:
         return QColor(0x39, 0x42, 0x4b);
+    // The advanced families: the tier-4 lightness, a low-chroma tint each (OKLCH L 0.37,
+    // C 0.045), so only the hue tells them apart -- see the note in kcalc.kcfg.
+    case RoleFunction:
+        return QColor(0x45, 0x3a, 0x53); // mauve
+    case RoleMemory:
+        return QColor(0x4e, 0x3c, 0x24); // sand
+    case RoleStat:
+        return QColor(0x1f, 0x47, 0x47); // teal
+    case RoleLogic:
+        return QColor(0x33, 0x46, 0x2f); // sage
     case RoleAdvanced:
     case RoleConstants:
     default:
@@ -2730,6 +2744,22 @@ void KCalculator::setColors()
             configured = KCalcSettings::advancedButtonsColor();
             item = settings->advancedButtonsColorItem();
             break;
+        case RoleFunction:
+            configured = KCalcSettings::functionButtonsColor();
+            item = settings->functionButtonsColorItem();
+            break;
+        case RoleMemory:
+            configured = KCalcSettings::memoryButtonsColor();
+            item = settings->memoryButtonsColorItem();
+            break;
+        case RoleStat:
+            configured = KCalcSettings::statButtonsColor();
+            item = settings->statButtonsColorItem();
+            break;
+        case RoleLogic:
+            configured = KCalcSettings::logicButtonsColor();
+            item = settings->logicButtonsColorItem();
+            break;
         case RoleNumber:
             configured = KCalcSettings::numberButtonsColor();
             item = settings->numberButtonsColorItem();
@@ -2785,18 +2815,21 @@ void KCalculator::setColors()
     applyColor(roleColor(RolePercentSqrt), {pbPercent, pbSqrt});
     applyColor(roleColor(RoleSignParen), {pbPlusMinus, pbParenOpen, pbParenClose});
 
-    QList<QAbstractButton *> advancedButtons = m_scientificButtons + m_statButtons + m_logicButtons;
-    advancedButtons += {pbShift, pbBackspace, pbMemStore, pbMemClear, pbMemPlusMinus, pbMemRecall, pbMod, pbReci, pbFactorial, pbSquare, pbPower, pbEE};
-    for (int i = 10; i < 16; ++i) {
-        advancedButtons += m_numButtonGroup->button(i);
-    }
-    applyColor(roleColor(RoleAdvanced), advancedButtons);
+    // The left pad of the science, statistics and numeral modes used to be one grey for
+    // everything; each family now has its own soft tint (see kcalc.kcfg).
+    applyColor(roleColor(RoleFunction), m_scientificButtons + QList<QAbstractButton *>{pbMod, pbReci, pbFactorial, pbSquare, pbPower, pbEE});
+    applyColor(roleColor(RoleMemory), {pbMemStore, pbMemClear, pbMemPlusMinus, pbMemRecall});
+    applyColor(roleColor(RoleStat), m_statButtons);
+    applyColor(roleColor(RoleLogic), m_logicButtons);
+    applyColor(roleColor(RoleAdvanced), {pbShift, pbBackspace});
 
     // digits and the decimal separator are left unstyled by default (their color
     // entries default to the theme's own button color), but are still individually
     // configurable for anyone who wants to color-code them too
+    // A-F included: in base 16 they are digits, and wear the digit colour rather than that of
+    // the function keys around them.
     QList<QAbstractButton *> digitButtons;
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < 16; ++i) {
         digitButtons += m_numButtonGroup->button(i);
     }
     applyColor(roleColor(RoleNumber), digitButtons);

@@ -127,6 +127,14 @@ expect_grep 'InputGroupSeparator' kcalc_number_format.cpp \
     "the typed expression is grouped with the parser-safe separator" \
     "a locale separator in the input line is read as a decimal point: 1,234 becomes 1.234"
 
+expect_grep 'for \(int i = 0; i < 16; \+\+i\)' kcalc.cpp \
+    "the hex digits A-F take the digit colour" \
+    "A-F fall back to a function-key tint, so digits of base 16 no longer read as digits"
+
+expect_grep 'roleColor\(RoleFunction\)' kcalc.cpp \
+    "the advanced keys are coloured by family" \
+    "the science, statistics and numeral modes go back to one grey for the whole left pad"
+
 expect_grep 'stringToTokenQueue\(rawInput' kcalc.cpp \
     "the input is parsed without its grouping spaces" \
     "the parser reads a grouping space as two adjacent numbers, which the engine multiplies: 12 345.6x3 gives 12 441.6"

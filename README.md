@@ -21,9 +21,10 @@ field, *hue* says what the key does.
 | **Actions** | `AC` `C` `=` | the only saturated keys — and clear is never the same colour as equals |
 | **Numbers** | digits, decimal separator | the brightest surface and the largest mass |
 | **Operators** | `+` `−` `×` `÷` | one single hue, so they are found as a group |
-| **Everything else** | functions, memory, scientific, logic | progressively quieter greys |
+| **Everything else** | functions, memory, statistics, logic | the quietest keys: a soft tint per family, at the same low brightness |
 
-Every one of the ten roles stays independently configurable in *Settings → Colours*, and a
+In base 16 the hex digits `A`–`F` wear the digit colour, since that is what they are.
+Every role stays independently configurable in *Settings → Colours*, and a
 colour you pick is kept in both light and dark schemes.
 
 **Light and dark, following the desktop.** The scheme is read from the palette the window is
