@@ -149,7 +149,10 @@ QString KCalcNumberFormatter::groupDigits(const QString &displayString, const ui
 }
 
 // Removes the grouping separators from a free-form expression, leaving the bare literals.
-QString KCalcNumberFormatter::stripGrouping(const QString &text)
+// If rawToText is given, it receives, for every index of the returned string, the index of
+// the same character in text (plus one trailing entry for the end position), so that a
+// position found in the stripped string can be shown at the right place in the input line.
+QString KCalcNumberFormatter::stripGrouping(const QString &text, QList<int> *rawToText)
 {
     // A grouping space is recognizable because it always touches a digit without touching a
     // letter: operator spacing (" mod ", " and ", ...) uses a thin space and in any case sits
@@ -157,8 +160,31 @@ QString KCalcNumberFormatter::stripGrouping(const QString &text)
     // a separator whose left-hand digits have since been deleted ("1 234" minus its "1" leaves
     // " 234"), and such an orphan would then never be cleaned up again.
     static const QRegularExpression groupingSpaceRegex(QStringLiteral("(?<![A-Za-z]) (?=\\d)|(?<=\\d) (?![A-Za-z])"));
-    QString raw = text;
-    raw.remove(groupingSpaceRegex);
+    QString raw;
+    raw.reserve(text.size());
+    if (rawToText) {
+        rawToText->clear();
+    }
+    int lastEnd = 0;
+    auto keep = [&](int from, int to) {
+        raw += text.mid(from, to - from);
+        if (rawToText) {
+            for (int i = from; i < to; ++i) {
+                rawToText->append(i);
+            }
+        }
+    };
+    auto it = groupingSpaceRegex.globalMatch(text);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch match = it.next();
+        keep(lastEnd, match.capturedStart());
+        lastEnd = match.capturedEnd();
+    }
+    keep(lastEnd, text.size());
+    if (rawToText) {
+        // One past the end, so that an error index pointing after the last character maps too.
+        rawToText->append(text.size());
+    }
     return raw;
 }
 

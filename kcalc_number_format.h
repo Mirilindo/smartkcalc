@@ -4,6 +4,7 @@
 */
 
 #pragma once
+#include <QList>
 #include <QString>
 
 enum KCalcNumberBase {
@@ -25,7 +26,10 @@ public:
     static QString displayGroupSeparator();
 
     // The INPUT line is parsed back, so its separator has to be one the parser skips, and only
-    // two characters qualify: U+0020 and U+2009 (kcalc_parser.cpp, token Stub). The locale's
+    // two characters qualify: U+0020 and U+2009 (kcalc_parser.cpp, token Stub). Skipping is
+    // NOT enough on its own, though: "12 345" would still reach the engine as two adjacent
+    // numbers, which it multiplies (12 x 345). The input is therefore run through
+    // stripGrouping() before it is parsed -- see KCalculator::commitInput(). The locale's
     // is not usable there -- and not merely inconvenient, actively wrong: the number pattern
     // accepts BOTH "." and "," as the DECIMAL point in every locale ("[.,]"), so grouping
     // 1234 as "1,234" would parse as 1.234, and fr_FR's own U+202F is not skipped either.
@@ -42,7 +46,7 @@ public:
     static QString formatNumber(const QString &string, KCalcNumberBase base);
     static QString formatDecimalNumber(QString string, bool explicitGrouping);
     static QString groupDigits(const QString &displayString, uint numDigits, const QString &separator);
-    static QString stripGrouping(const QString &text);
+    static QString stripGrouping(const QString &text, QList<int> *rawToText = nullptr);
     static QString groupDecimalExpression(const QString &text);
 
 private:

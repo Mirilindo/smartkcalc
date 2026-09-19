@@ -16,6 +16,7 @@
 #include <QKeyEvent>
 #include <QLocale>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTest>
 
 #define QS(s) QStringLiteral(s)
@@ -39,6 +40,10 @@ private:
 private Q_SLOTS:
     void initTestCase()
     {
+        // Before the settings singleton exists: without it the test read the user's own
+        // ~/.config/smartkcalcrc, and a calculator left in science mode switched the result to
+        // SI grouping and failed the locale cases.
+        QStandardPaths::setTestModeEnabled(true);
         KCalcSettings::setGroupDigits(true);
     }
 
@@ -91,6 +96,21 @@ private Q_SLOTS:
         QCOMPARE(KCalcNumberFormatter::stripGrouping(QS("1 234")), QS("1234"));
         // ... while operator spacing, which sits against letters, survives untouched.
         QCOMPARE(KCalcNumberFormatter::stripGrouping(QS("12 mod 34")), QS("12 mod 34"));
+    }
+
+    // Guards the parse of a grouped input: the parser skips a grouping space but still sees two
+    // adjacent numbers, which the engine MULTIPLIES -- "12 345.6x3" came out as 12 441.6 (that
+    // is 12 x 345.6 x 3) for as long as the input line was grouped. commitInput() therefore
+    // parses the stripped text, and needs the index map to put an error cursor back in place.
+    void testStripGroupingMapsIndicesBack()
+    {
+        QList<int> map;
+        const QString raw = KCalcNumberFormatter::stripGrouping(QS("12 345.6\u00D73"), &map);
+        QCOMPARE(raw, QS("12345.6\u00D73"));
+        QCOMPARE(map.size(), raw.size() + 1);
+        QCOMPARE(map.at(1), 1); // "2" does not move
+        QCOMPARE(map.at(2), 3); // "3" sits after the removed space
+        QCOMPARE(map.last(), 10); // the end maps to the end of the shown text
     }
 
     // Guards the base switch: the input line is not cleared when the numeral system changes, so

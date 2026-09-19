@@ -127,6 +127,10 @@ expect_grep 'InputGroupSeparator' kcalc_number_format.cpp \
     "the typed expression is grouped with the parser-safe separator" \
     "a locale separator in the input line is read as a decimal point: 1,234 becomes 1.234"
 
+expect_grep 'stringToTokenQueue\(rawInput' kcalc.cpp \
+    "the input is parsed without its grouping spaces" \
+    "the parser reads a grouping space as two adjacent numbers, which the engine multiplies: 12 345.6x3 gives 12 441.6"
+
 forbid_grep 'QLocale\(\)\.groupSeparator\(\)' \
     "no raw locale group separator outside the formatter" \
     "it must go through displayGroupSeparator(), so the input path can never pick it up by accident" \

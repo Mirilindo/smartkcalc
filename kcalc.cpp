@@ -47,6 +47,7 @@
 #include "kcalc_const_menu.h"
 #include "kcalc_display.h"
 #include "kcalc_history.h"
+#include "kcalc_number_format.h"
 #include "kcalc_settings.h"
 #include "kcalc_statusbar.h"
 
@@ -2528,7 +2529,18 @@ void inline KCalculator::insertToInputDisplay(const QString &token)
 //------------------------------------------------------------------------------
 int KCalculator::commitInput()
 {
-    m_ParsingResult = m_parser.stringToTokenQueue(input_display->text(), m_baseMode, m_tokenQueue, m_inputErrorIndex);
+    // The input line is grouped for display ("12 345"), but the parser would read the grouping
+    // space as the gap between two numbers, which the engine multiplies: 12 345.6 x 3 came
+    // out as 12 441.6. Parse the bare literals, then map error positions back onto the text
+    // the user sees.
+    QList<int> rawToText;
+    const QString rawInput = KCalcNumberFormatter::stripGrouping(input_display->text(), &rawToText);
+    const auto toTextIndex = [&rawToText](int rawIndex) {
+        return rawToText.value(rawIndex, rawToText.isEmpty() ? rawIndex : rawToText.last());
+    };
+
+    m_ParsingResult = m_parser.stringToTokenQueue(rawInput, m_baseMode, m_tokenQueue, m_inputErrorIndex);
+    m_inputErrorIndex = toTextIndex(m_inputErrorIndex);
 
     if (m_ParsingResult == KCalcParser::ParsingResult::Empty || m_ParsingResult == KCalcParser::ParsingResult::InvalidToken) {
         m_parsingFailure = true;
@@ -2537,7 +2549,7 @@ int KCalculator::commitInput()
         m_parsingFailure = false;
         m_calculationResultCode = m_core.calculate(m_tokenQueue, m_calculationErrorTokenIndex);
         if (m_calculationResultCode != CalcEngine::ResultCode::Success) {
-            m_inputErrorIndex = m_tokenQueue.at(m_calculationErrorTokenIndex).getStringIndex();
+            m_inputErrorIndex = toTextIndex(m_tokenQueue.at(m_calculationErrorTokenIndex).getStringIndex());
             m_calculationFailure = true;
             return -1;
         } else {

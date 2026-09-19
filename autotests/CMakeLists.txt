@@ -38,3 +38,21 @@ KF6::ColorScheme
 KF6::I18n
 )
 add_dependencies(smartkcalc_fork_test smartkcalc)
+
+# End-to-end: grouped input line -> stripGrouping() -> parser -> engine, checked against
+# independently computed results. Same generated-settings constraint as the fork test above.
+ecm_add_test(smartkcalc_grouped_calc_test.cpp ../kcalc_number_format.cpp
+../kcalc_parser.cpp ../kcalc_core.cpp ../kcalc_token.cpp ../kcalc_core_p.cpp ../kcalc_stats.cpp
+${CMAKE_BINARY_DIR}/kcalc_debug.cpp ${CMAKE_BINARY_DIR}/kcalc_settings.cpp
+TEST_NAME "smartkcalc_grouped_calc_test"
+LINK_LIBRARIES Qt${QT_MAJOR_VERSION}::Core
+Qt${QT_MAJOR_VERSION}::Test
+Qt${QT_MAJOR_VERSION}::Xml
+KF6::ConfigCore
+KF6::ConfigGui
+KF6::ColorScheme
+KF6::I18n
+Qt${QT_MAJOR_VERSION}::Widgets
+knumber
+)
+add_dependencies(smartkcalc_grouped_calc_test smartkcalc)
