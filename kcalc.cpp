@@ -190,6 +190,16 @@ KCalculator::KCalculator(QWidget *parent)
     setupMainActions();
     setStatusBar(new KCalcStatusBar(this));
     createGUI();
+    // An open menu receives the Ctrl release in our place, without deactivating the window:
+    // same stuck shortcuts as in event(), so put the labels back as the menu opens.
+    const auto topLevelMenus = menuBar()->actions();
+    for (const QAction *const action : topLevelMenus) {
+        if (action->menu()) {
+            connect(action->menu(), &QMenu::aboutToShow, this, [this]() {
+                Q_EMIT switchShowAccels(false);
+            });
+        }
+    }
     setupDisplay();
     setupKeys();
 
@@ -347,6 +357,10 @@ KCalcConstMenu *KCalculator::createConstantsMenu()
 {
     auto const menu = new KCalcConstMenu(i18n("&Constants"), this);
     connect(menu, &KCalcConstMenu::triggeredConstant, this, &KCalculator::slotConstantToDisplay);
+    // Not there yet when the constructor connects the other menus, and rebuilt on mode changes.
+    connect(menu, &QMenu::aboutToShow, this, [this]() {
+        Q_EMIT switchShowAccels(false);
+    });
     return menu;
 }
 
@@ -3020,6 +3034,11 @@ bool KCalculator::event(QEvent *e)
             setColors();
             recoloring = false;
         }
+        break;
+    case QEvent::WindowDeactivate:
+        // From here on a Ctrl release goes to another window and keyReleaseEvent() never sees
+        // it: without this the keys keep showing their shortcuts (KDE bug 531066).
+        Q_EMIT switchShowAccels(false);
         break;
     default:
         break;

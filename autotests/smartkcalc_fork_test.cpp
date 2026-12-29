@@ -268,17 +268,16 @@ private Q_SLOTS:
         QCOMPARE(button.text(), QS(","));
     }
 
-    // Guards the vanishing keys: eleven keys have no shortcut, and swapping their label for an
-    // empty string blanked them out entirely while Ctrl was held -- square root among them,
-    // which this fork put on the Simple keypad.
-    void testAccelModeKeepsTheLabelWhenThereIsNoShortcut()
+    // While Ctrl is held the keypad shows shortcuts and nothing else: a key that has none goes
+    // blank, as in KCalc. This fork once kept the label there, which read as a shortcut.
+    void testAccelModeBlanksAKeyWithoutShortcut()
     {
         KCalcButton button(nullptr);
         button.addMode(ModeNormal, QS("&radic;x"), QS("Square root"));
         QVERIFY(button.shortcut().isEmpty());
 
         button.slotSetAccelDisplayMode(true);
-        QCOMPARE(button.text(), QS("&radic;x"));
+        QCOMPARE(button.text(), QString());
         button.slotSetAccelDisplayMode(false);
         QCOMPARE(button.text(), QS("&radic;x"));
     }
