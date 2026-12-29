@@ -85,9 +85,20 @@ fork_base=$(cd "$SRC_DIR" && git merge-base HEAD upstream/master 2>/dev/null || 
 if [[ -z "$fork_base" ]]; then
     bad "cannot find where the fork starts (no upstream/master)" "git fetch upstream"
 else
-    foreign=$(cd "$SRC_DIR" && git log "$fork_base..HEAD" --format='%ae%n%ce' | sort -u | grep -vxF "$PUBLIC_EMAIL" || true)
+    # One exception: a fix cherry-picked from KDE (git cherry-pick -x) keeps its author, whose
+    # address is already public there. The commit it names has to exist upstream, same author.
+    foreign=$(cd "$SRC_DIR" && git log "$fork_base..HEAD" --format='%H %ae %ce' | while read -r commit author committer; do
+        [[ "$committer" == "$PUBLIC_EMAIL" ]] || echo "$committer"
+        [[ "$author" == "$PUBLIC_EMAIL" ]] && continue
+        origin=$(git log -1 --format=%B "$commit" | sed -n 's/^(cherry picked from commit \([0-9a-f]\{40\}\))$/\1/p' | tail -1)
+        if [[ -n "$origin" ]] && git merge-base --is-ancestor "$origin" upstream/master 2>/dev/null \
+           && [[ "$(git log -1 --format=%ae "$origin")" == "$author" ]]; then
+            continue
+        fi
+        echo "$author"
+    done | sort -u)
     if [[ -z "$foreign" ]]; then
-        ok "every fork commit is signed with the GitHub noreply address"
+        ok "every fork commit is signed with the GitHub noreply address (KDE cherry-picks keep their author)"
     else
         bad "fork commits carry another address: $(echo "$foreign" | tr '\n' ' ')" \
             "an email in a pushed history is permanent; rewrite before pushing"
@@ -266,8 +277,9 @@ else
     DESTDIR="$WORK_DIR/destdir" cmake --install "$WORK_DIR/build" >/dev/null 2>&1
     conflicts=""
     while IFS= read -r f; do
-        owner=$(pacman -Qo "$f" 2>/dev/null || true)
-        [[ -n "$owner" ]] && conflicts="$conflicts\n        $f <- $owner"
+        owner=$(pacman -Qqo "$f" 2>/dev/null || true)
+        # An installed copy of the fork owns these very files: an upgrade, not a conflict.
+        [[ -n "$owner" && "$owner" != smartkcalc && "$owner" != smartkcalc-git ]] && conflicts="$conflicts\n        $f <- $owner"
     done < <(find "$WORK_DIR/destdir" \( -type f -o -type l \) | sed "s|$WORK_DIR/destdir||")
     if [[ -z "$conflicts" ]]; then
         ok "$(find "$WORK_DIR/destdir" \( -type f -o -type l \) | wc -l) installed files, none owned by another package"

@@ -43,6 +43,18 @@
   </provides>
   <launchable type="desktop-id">io.github.mirilindo.smartkcalc.desktop</launchable>
   <releases>
+    <release version="1.0.1" date="2026-12-29">
+      <description>
+        <p>Bug fix release.</p>
+        <ul>
+          <li>No more crash on a percentage alone in parentheses, such as (50%)
+          (fix from KCalc).</li>
+          <li>Releasing Ctrl in another window, or while a menu is open, no longer leaves the
+          keyboard shortcuts displayed on the keys.</li>
+          <li>Keys without a shortcut are blank again while Ctrl is held, as in KCalc.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-09-19">
       <description>
         <p>First public release.</p>
