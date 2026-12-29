@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
 <!--
     SPDX-FileCopyrightText: 2026 mirilindo
     SPDX-License-Identifier: GPL-2.0-or-later
 
-    SmartKCalc application icon.
+    SmartKCalc application icon. This comment has to stay inside <svg>: GTK recognises an SVG by
+    its first bytes only, and with it on top it rejected the file (no icon in rofi).
 
     The fork's whole point drawn at icon size: a keypad whose right-hand column is
     colour-coded exactly as the application colours it - clear at the top, an operator in
@@ -11,7 +13,6 @@
     it legible at 16px, where the three coloured squares survive as the only detail and
     nothing else needs to.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <!-- body -->
   <rect x="8" y="3" width="48" height="58" rx="7" fill="#39434f"/>
   <rect x="8" y="3" width="48" height="58" rx="7" fill="none" stroke="#252c35" stroke-width="1.5"/>

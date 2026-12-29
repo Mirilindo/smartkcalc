@@ -205,6 +205,13 @@ else
         "no theme carries an application id, so an optional install means no icon at all"
 fi
 
+# GTK recognises an SVG by its first bytes only: a comment before <svg> hid the icon from rofi.
+if head -c 200 "$SRC_DIR/icons/sc-apps-$APP_ID.svg" | grep -q '<svg'; then
+    ok "the SVG icon starts with <svg>, where GTK looks for it"
+else
+    bad "the SVG icon does not start with <svg>" "GTK applications (rofi) cannot load it; move the comment inside <svg>"
+fi
+
 # The PNGs are rendered from the SVG. A hand-edited one drifts silently, and only shows up at
 # the size nobody looked at.
 if command -v rsvg-convert >/dev/null 2>&1; then
