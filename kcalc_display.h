@@ -13,7 +13,6 @@
 #include <QList>
 
 class CalcEngine;
-class QTimer;
 class QStyleOptionFrame;
 
 /*
@@ -72,7 +71,7 @@ public Q_SLOTS:
     void slotCopy();
 
 Q_SIGNALS:
-    void clicked();
+    void copied();
     void changedText(const QString &);
     void changedAmount(const KNumber &);
 
@@ -82,7 +81,8 @@ protected:
     void resizeEvent(QResizeEvent *event) override;
 
 private:
-    void invertColors();
+    bool hasResult() const;
+    void updateCursor();
     void initStyleOption(QStyleOptionFrame *option) const override;
     void setUnformattedText(const QString &string);
     void updateFont();
@@ -90,8 +90,6 @@ private:
 private Q_SLOTS:
     void restoreSettings();
     void setTempSettings();
-    void slotSelectionTimedOut();
-    void slotDisplaySelected();
 
 private:
     enum {
@@ -102,8 +100,6 @@ private:
     bool m_usingTempSettings;
     bool m_beep;
     bool m_twosComplement;
-    int m_button;
-    bool m_lit;
     KCalcNumberBase m_numBase;
 
     int m_precision;
@@ -119,7 +115,6 @@ private:
     // only used for input of new numbers
     QString m_strStatus[NumStatusText];
 
-    QTimer *const m_selectionTimer;
     static const QString m_mathErrorText;
     static const QString m_syntaxErrorText;
     static const QString m_malformedExpressionText;

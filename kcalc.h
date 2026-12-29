@@ -277,6 +277,18 @@ private:
     bool m_numeralSystemMode = false;
     bool m_shiftMode = false;
     bool m_hypMode = false;
+    int m_openParentheses = 0;
+
+    void paintShiftKey();
+    void paintTrigKeys();
+    void paintParenKey();
+    void updateOpenParentheses();
+    void setMemoryInUse(bool inUse);
+    QColor m_shiftColor;
+    QColor m_trigColor;
+    QColor m_parenColor;
+    QColor m_parenPendingColor;
+
     bool m_updateHistoryWindow = false;
     QQueue<KCalcToken> m_tokenQueue;
     KNumber m_memoryNum;

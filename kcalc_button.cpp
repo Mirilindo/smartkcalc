@@ -152,13 +152,24 @@ void KCalcButton::paintEvent(QPaintEvent *)
     context.palette = palette();
     QColor color = m_textColor;
     if (!isEnabled()) {
-        color.setAlphaF(0.6);
+        color.setAlphaF(0.4);
     }
     context.palette.setColor(QPalette::Text, color);
 
     p.translate((width() / 2 - doc.size().width() / 2) + xOffset, (height() / 2 - doc.size().height() / 2) + yOffset);
     doc.documentLayout()->draw(&p, context);
     p.restore();
+
+    if (m_badge > 0) {
+        p.save();
+        QFont badgeFont = font();
+        badgeFont.setPointSizeF(qMax(badgeFont.pointSizeF() * 0.6, 7.0));
+        badgeFont.setBold(true);
+        p.setFont(badgeFont);
+        p.setPen(color);
+        p.drawText(rect().adjusted(0, 2, -6, 0), Qt::AlignRight | Qt::AlignTop, QString::number(m_badge));
+        p.restore();
+    }
 
     // draw focus
     if (hasFocus()) {
@@ -214,6 +225,25 @@ void KCalcButton::setTextColor(const QColor &color)
 {
     m_textColor = color;
     update();
+}
+
+//------------------------------------------------------------------------------
+// Name: setBadge
+// Desc:
+//------------------------------------------------------------------------------
+void KCalcButton::setBadge(int badge)
+{
+    m_badge = badge;
+    update();
+}
+
+//------------------------------------------------------------------------------
+// Name: badge
+// Desc:
+//------------------------------------------------------------------------------
+int KCalcButton::badge() const
+{
+    return m_badge;
 }
 
 //------------------------------------------------------------------------------

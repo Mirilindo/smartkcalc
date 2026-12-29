@@ -14,7 +14,6 @@
 #include <QPainter>
 #include <QStyle>
 #include <QStyleOption>
-#include <QTimer>
 
 #include <KColorScheme>
 #include <KNotification>
@@ -35,13 +34,10 @@ KCalcDisplay::KCalcDisplay(QWidget *parent)
     , m_usingTempSettings(false)
     , m_beep(false)
     , m_twosComplement(true)
-    , m_button(0)
-    , m_lit(false)
     , m_numBase(NbDecimal)
     , m_precision(9)
     , m_fixedPrecision(-1)
     , m_displayAmount(0)
-    , m_selectionTimer(new QTimer(this))
 {
     setAccessibleDescription(i18nc("@label accessibility description of the calculation result display", "Result Display"));
     setFocusPolicy(Qt::StrongFocus);
@@ -56,8 +52,6 @@ KCalcDisplay::KCalcDisplay(QWidget *parent)
     KNumber::setDefaultFloatOutput(true);
     KNumber::setDefaultFractionalInput(true);
 
-    connect(this, &KCalcDisplay::clicked, this, &KCalcDisplay::slotDisplaySelected);
-    connect(m_selectionTimer, &QTimer::timeout, this, &KCalcDisplay::slotSelectionTimedOut);
     connect(this, &KCalcDisplay::changedText, this, &KCalcDisplay::restoreSettings);
     connect(this, &KCalcDisplay::changedAmount, this, &KCalcDisplay::restoreSettings);
 
@@ -169,11 +163,15 @@ void KCalcDisplay::slotCut()
 
 void KCalcDisplay::slotCopy()
 {
+    if (!hasResult()) {
+        return; // leave the clipboard alone
+    }
+
     QString txt = m_text;
 
     switch (m_numBase) {
     // Strip whatever that base grouped with: a plain space for the non-decimal bases, the
-    // locale's separator for decimal. Copying "1,234,567" and pasting it back as a number
+    // locale's separator for decimal, or the SI one in Science mode. Copying "1,234,567" and pasting it back as a number
     // elsewhere has to yield 1234567.
     case NbHex:
         txt.prepend(QLatin1String("0x"));
@@ -189,52 +187,34 @@ void KCalcDisplay::slotCopy()
         break;
     case NbDecimal:
         txt.remove(KCalcNumberFormatter::displayGroupSeparator());
+        txt.remove(KCalcNumberFormatter::SiGroupSeparator);
         break;
     }
 
     QApplication::clipboard()->setText(txt, QClipboard::Clipboard);
     QApplication::clipboard()->setText(txt, QClipboard::Selection);
+    Q_EMIT copied();
 }
 
-void KCalcDisplay::slotDisplaySelected()
+bool KCalcDisplay::hasResult() const
 {
-    if (m_button == Qt::LeftButton) {
-        if (m_lit) {
-            slotCopy();
-            m_selectionTimer->start(100);
-        } else {
-            m_selectionTimer->stop();
-        }
+    return !m_text.isEmpty() && !m_usingTempSettings; // the temporary settings are those of an error message
+}
 
-        invertColors();
+void KCalcDisplay::updateCursor()
+{
+    if (hasResult()) {
+        setCursor(Qt::PointingHandCursor); // a click copies
+    } else {
+        unsetCursor();
     }
-}
-
-void KCalcDisplay::slotSelectionTimedOut()
-{
-    m_lit = false;
-    invertColors();
-    m_selectionTimer->stop();
-}
-
-void KCalcDisplay::invertColors()
-{
-    QPalette tmpPalette = palette();
-    tmpPalette.setColor(QPalette::Base, palette().color(QPalette::Text));
-    tmpPalette.setColor(QPalette::Text, palette().color(QPalette::Base));
-    setPalette(tmpPalette);
 }
 
 void KCalcDisplay::mousePressEvent(QMouseEvent *e)
 {
     if (e->button() == Qt::LeftButton) {
-        m_lit = !m_lit;
-        m_button = Qt::LeftButton;
-    } else {
-        m_button = Qt::MiddleButton;
+        slotCopy();
     }
-
-    Q_EMIT clicked();
 }
 
 void KCalcDisplay::setPrecision(int precision)
@@ -358,6 +338,7 @@ void KCalcDisplay::setUnformattedText(const QString &string)
 {
     m_text = string;
     update();
+    updateCursor();
     setAccessibleName(m_text);
 }
 
@@ -370,6 +351,7 @@ void KCalcDisplay::setText(const QString &string)
     update();
     setAccessibleName(m_text); // "Labels should be represented by only QAccessibleInterface and return their text as name"
     Q_EMIT changedText(m_text);
+    updateCursor();
 }
 
 void KCalcDisplay::setFont(const QFont &font)

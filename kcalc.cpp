@@ -22,6 +22,7 @@
 #include <QMenuBar>
 #include <QShortcut>
 #include <QStyle>
+#include <QTimer>
 
 #include <KAboutData>
 #include <KAcceleratorManager>
@@ -62,8 +63,8 @@ const int kButtonCornerRadius = 8;
 
 // How much bigger than the default UI font the input line is drawn. Unlike the result
 // display and the buttons, it has no geometry of its own to scale against, so the factor
-// is flat (it is two successive +30% passes: 1.3 * 1.3).
-const qreal kInputFontScale = 1.69;
+// is flat. It stays under the result's size: the expression is what leads to it.
+const qreal kInputFontScale = 1.4;
 
 // The two label colors the keys pick from. Deliberately not pure black/white (too harsh on a
 // filled key) and deliberately not the palette's text color: the key color is ours, so the
@@ -88,8 +89,13 @@ enum KeyRole {
     RoleSignParen,
     RoleAdvanced,
     RoleFunction,
+    RoleTrig,
+    RoleLog,
+    RolePower,
+    RoleImaginary,
     RoleMemory,
     RoleStat,
+    RoleStatData,
     RoleLogic,
     RoleNumber,
     RoleComma
@@ -124,6 +130,17 @@ QColor darkColorFor(int role)
     // C 0.045), so only the hue tells them apart -- see the note in kcalc.kcfg.
     case RoleFunction:
         return QColor(0x45, 0x3a, 0x53); // mauve
+    // Groups inside a family, a little more chroma so that they can be told apart.
+    case RoleTrig:
+        return QColor(0x52, 0x4a, 0x7e); // violet
+    case RoleLog:
+        return QColor(0x6a, 0x3b, 0x56); // pink
+    case RolePower:
+        return QColor(0x77, 0x42, 0x2f); // peach
+    case RoleImaginary:
+        return QColor(0x4a, 0x50, 0x23); // olive
+    case RoleStatData:
+        return QColor(0x29, 0x63, 0x62); // deeper teal
     case RoleMemory:
         return QColor(0x4e, 0x3c, 0x24); // sand
     case RoleStat:
@@ -161,6 +178,52 @@ double contrastRatio(const QColor &a, const QColor &b)
 QColor keyTextColorFor(const QColor &background)
 {
     return contrastRatio(background, kKeyTextOnDark) >= contrastRatio(background, kKeyTextOnLight) ? kKeyTextOnDark : kKeyTextOnLight;
+}
+
+QColor mixed(const QColor &a, const QColor &b, qreal share)
+{
+    return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * share, //
+                            a.greenF() + (b.greenF() - a.greenF()) * share,
+                            a.blueF() + (b.blueF() - a.blueF()) * share);
+}
+
+// A toggled key (Shift, Hyp) keeps its hue and swaps its tone: deep on a light keypad, bright on
+// a dark one. That is the strongest difference available without adding a color to learn.
+QColor activeColorFor(const QColor &color)
+{
+    const qreal hue = qMax(color.hslHueF(), 0.0F); // -1 for a pure grey
+    return relativeLuminance(color) > 0.3 ? QColor::fromHslF(hue, color.hslSaturationF() * 0.75, 0.38) //
+                                          : QColor::fromHslF(hue, color.hslSaturationF(), 0.80);
+}
+
+// Rounded keys. This gives up native button rendering for the whole keypad: Qt only honours
+// border-radius once the widget is drawn through the CSS box model, and a button drawn that way
+// loses the style's gradient and hover/pressed feedback. Hence every key is painted here,
+// feedback included. The feedback shades and the label are derived from the one color of the
+// role, which stays the single thing the user picks.
+void paintKeys(const QColor &color, const QColor &window, const QList<QAbstractButton *> &buttons)
+{
+    // The fill alone delimits a key. Only one that would melt into the window (white digits on a
+    // light theme) keeps a thin frame.
+    const QString border = contrastRatio(color, window) < 1.25 ? QStringLiteral("1px solid %1").arg(color.darker(115).name()) : QStringLiteral("none");
+    const QColor textColor = keyTextColorFor(color);
+    const QString css = QStringLiteral(
+                            "QPushButton { background-color: %1; color: %6; border: %5; border-radius: %4px }"
+                            "QPushButton:hover { background-color: %2 }"
+                            "QPushButton:pressed { background-color: %3 }"
+                            "QPushButton:disabled { color: palette(mid); background-color: %7 }")
+                            .arg(color.name(), color.lighter(112).name(), color.darker(112).name())
+                            .arg(kButtonCornerRadius)
+                            .arg(border, textColor.name(), mixed(color, window, 0.6).name()); // a disabled key sinks into the window
+    for (QAbstractButton *const btn : buttons) {
+        // KCalcButton paints its own label (rich text, for keys like x^2), so the stylesheet's
+        // color: never reaches it and has to be pushed in -- before the stylesheet, whose
+        // repaint then already has it.
+        if (auto *const calcButton = qobject_cast<KCalcButton *>(btn)) {
+            calcButton->setTextColor(textColor);
+        }
+        btn->setStyleSheet(css);
+    }
 }
 }
 
@@ -774,6 +837,19 @@ void KCalculator::setupMiscKeys()
 void KCalculator::setupDisplay()
 {
     connect(input_display, &KCalcInputDisplay::textChanged, this, &KCalculator::slotInputChanged);
+    connect(input_display, &KCalcInputDisplay::textChanged, this, &KCalculator::updateOpenParentheses);
+
+    setMemoryInUse(false);
+
+    // The hint sits in the status line, where it cannot cover a long result.
+    auto *const copiedTimer = new QTimer(this);
+    copiedTimer->setSingleShot(true);
+    copiedTimer->setInterval(1200);
+    connect(copiedTimer, &QTimer::timeout, copied_label, &QLabel::clear);
+    connect(calc_display, &KCalcDisplay::copied, this, [this, copiedTimer]() {
+        copied_label->setText(i18nc("The result was copied to the clipboard", "Copied"));
+        copiedTimer->start();
+    });
 }
 
 //------------------------------------------------------------------------------
@@ -1077,6 +1153,7 @@ void KCalculator::slotShifttoggled(bool flag)
     m_shiftMode = flag;
 
     Q_EMIT switchMode(ModeShift, flag);
+    paintShiftKey();
 
     statusBar()->setShiftIndicator(m_shiftMode);
     if (m_shiftMode) {
@@ -1096,6 +1173,19 @@ void KCalculator::slotHyptoggled(bool flag)
     m_hypMode = flag;
 
     Q_EMIT switchMode(ModeHyperbolic, flag);
+    paintTrigKeys();
+}
+
+//------------------------------------------------------------------------------
+// Name: setMemoryInUse
+// Desc: there is nothing to recall or to clear while the memory is empty
+//------------------------------------------------------------------------------
+void KCalculator::setMemoryInUse(bool inUse)
+{
+    pbMemRecall->setEnabled(inUse);
+    pbMemClear->setEnabled(inUse);
+    statusBar()->setMemoryIndicator(inUse);
+    memory_label->setText(inUse ? QStringLiteral("M") : QString());
 }
 
 //------------------------------------------------------------------------------
@@ -1121,9 +1211,7 @@ void KCalculator::slotMemStoreclicked()
         handleCalculationError();
     } else {
         updateDisplay(UpdateFromCore);
-        pbMemRecall->setEnabled(true);
-        statusBar()->setMemoryIndicator(true);
-        memory_label->setText(QStringLiteral("M"));
+        setMemoryInUse(true);
 
         calc_history->addToHistory(QStringLiteral("M ="), false);
         calc_history->addResultToHistory(calc_display->getAmount().toQString(KCalcSettings::precision()));
@@ -1207,9 +1295,7 @@ void KCalculator::slotMemPlusMinusclicked()
         updateDisplay(UpdateFromCore);
         KNumber result = calc_display->getAmount();
         QString resultQString = calc_display->getAmountQString();
-        pbMemRecall->setEnabled(true);
-        statusBar()->setMemoryIndicator(true);
-        memory_label->setText(QStringLiteral("M"));
+        setMemoryInUse(true);
         input_display->clear();
         if (!tmpShiftMode) {
             input_display->insert(QStringLiteral("M+=") + resultQString);
@@ -1381,9 +1467,7 @@ void KCalculator::slotPowerclicked()
 void KCalculator::slotMemClearclicked()
 {
     m_memoryNum = KNumber::Zero;
-    statusBar()->setMemoryIndicator(false);
-    memory_label->setText(QStringLiteral(""));
-    pbMemRecall->setDisabled(true);
+    setMemoryInUse(false);
 
     this->input_display->clear();
     this->input_display->slotSetHardOverwrite();
@@ -2683,19 +2767,13 @@ void KCalculator::setColors()
     calc_display->changeSettings();
     calc_history->changeSettings();
 
-    // Rounded keys. Note this necessarily gives up native button rendering for the whole
-    // keypad: Qt only honours border-radius once the widget is drawn through the CSS box
-    // model, and a button drawn that way no longer gets the style's frame, gradient or
-    // hover/pressed feedback. Hence every key is painted here -- including the ones left
-    // at their theme default, which would otherwise render as bare text on the window
-    // background -- and the frame and hover/pressed states are restored explicitly below.
-    // The pseudo-state rules only override the background: Qt merges them with the base
-    // rule, so the frame and the radius carry over without being repeated.
-    const QString sheet = QStringLiteral(
-        "QPushButton { background-color: %1; color: %6; border: 1px solid %5; border-radius: %4px }"
-        "QPushButton:hover { background-color: %2 }"
-        "QPushButton:pressed { background-color: %3 }"
-        "QPushButton:disabled { color: palette(mid) }");
+    // The display is one block: the result in full, the expression that leads to it quieter.
+    const QPalette display = calc_display->palette();
+    calc_display_frame->setFillColor(display.color(QPalette::Base));
+    QPalette input = input_display->palette();
+    input.setColor(QPalette::Base, display.color(QPalette::Base));
+    input.setColor(QPalette::Text, mixed(display.color(QPalette::Text), display.color(QPalette::Base), 0.3));
+    input_display->setPalette(input);
 
     // Which scheme are we actually drawn in? Read from the palette this window will be
     // painted with -- not from QStyleHints::colorScheme(), and not from the desktop's stated
@@ -2703,20 +2781,6 @@ void KCalculator::setColors()
     // the portal reports "prefer dark" while qt6ct paints the application light. The palette
     // is the only signal that describes what the keys will actually sit against.
     const bool dark = relativeLuminance(palette().color(QPalette::Window)) < 0.4;
-
-    // Every shade is derived rather than configurable: one color per role stays the single
-    // thing the user picks, and the frame, the two feedback shades and the label follow it.
-    // The frame flips direction on a dark fill -- darker() on something already dark draws a
-    // frame nobody can see -- which also covers a dark color picked by hand in a light theme.
-    auto cssFor = [&sheet](const QColor &color) {
-        const QColor frame = relativeLuminance(color) < 0.18 ? color.lighter(145) : color.darker(125);
-        return sheet.arg(color.name())
-            .arg(color.lighter(112).name())
-            .arg(color.darker(112).name())
-            .arg(kButtonCornerRadius)
-            .arg(frame.name())
-            .arg(keyTextColorFor(color).name());
-    };
 
     // The color actually used for a role. A color the user picked in Settings > Colors wins in
     // both schemes -- it was picked on purpose, and the computed label color keeps it legible
@@ -2762,6 +2826,28 @@ void KCalculator::setColors()
             configured = KCalcSettings::functionButtonsColor();
             item = settings->functionButtonsColorItem();
             break;
+        // Groups inside a family have no setting of their own: they are shades of its default,
+        // and a color picked for the family is applied to all of it.
+        case RoleTrig:
+            item = settings->functionButtonsColorItem();
+            configured = item->isDefault() ? QColor(0xbc, 0xb6, 0xeb) : KCalcSettings::functionButtonsColor();
+            break;
+        case RoleLog:
+            item = settings->functionButtonsColorItem();
+            configured = item->isDefault() ? QColor(0xef, 0xba, 0xd7) : KCalcSettings::functionButtonsColor();
+            break;
+        case RolePower:
+            item = settings->functionButtonsColorItem();
+            configured = item->isDefault() ? QColor(0xfa, 0xb7, 0x9f) : KCalcSettings::functionButtonsColor();
+            break;
+        case RoleImaginary:
+            item = settings->functionButtonsColorItem();
+            configured = item->isDefault() ? QColor(0xd2, 0xd9, 0x9e) : KCalcSettings::functionButtonsColor();
+            break;
+        case RoleStatData:
+            item = settings->statButtonsColorItem();
+            configured = item->isDefault() ? QColor(0x8b, 0xcb, 0xcb) : KCalcSettings::statButtonsColor();
+            break;
         case RoleMemory:
             configured = KCalcSettings::memoryButtonsColor();
             item = settings->memoryButtonsColorItem();
@@ -2786,21 +2872,9 @@ void KCalculator::setColors()
         return (dark && item && item->isDefault()) ? darkColorFor(role) : configured;
     };
 
-    auto applyColor = [&](const QColor &color, const QList<QAbstractButton *> &buttons) {
-        const QString css = cssFor(color);
-        const QColor textColor = keyTextColorFor(color);
-        for (QAbstractButton *btn : buttons) {
-            // KCalcButton paints its own label -- it lays the text out through a QTextDocument
-            // to get the rich-text markup of keys like x^2 -- so the stylesheet's color: never
-            // reaches it and the color has to be pushed in. setTextColor() existed for this and
-            // had no caller at all, which is why every label was drawn in the default black:
-            // correct-looking on the light keypad by luck, unreadable the moment a key is dark.
-            // Set before the stylesheet, so the repaint that one triggers already has it.
-            if (auto *const calcButton = qobject_cast<KCalcButton *>(btn)) {
-                calcButton->setTextColor(textColor);
-            }
-            btn->setStyleSheet(css);
-        }
+    const QColor window = palette().color(QPalette::Window);
+    auto applyColor = [&window](const QColor &color, const QList<QAbstractButton *> &buttons) {
+        paintKeys(color, window, buttons);
     };
 
     // Constants, digits and the decimal separator carry a fixed neutral default like every
@@ -2827,15 +2901,26 @@ void KCalculator::setColors()
     applyColor(roleColor(RolePlusMinus), {pbPlus, pbMinus});
     applyColor(roleColor(RoleMulDiv), {pbMultiplication, pbDivision});
     applyColor(roleColor(RolePercentSqrt), {pbPercent, pbSqrt});
-    applyColor(roleColor(RoleSignParen), {pbPlusMinus, pbParenOpen, pbParenClose});
+    applyColor(roleColor(RoleSignParen), {pbPlusMinus, pbParenOpen});
+    m_parenColor = roleColor(RoleSignParen);
+    m_parenPendingColor = mixed(m_parenColor, roleColor(RolePlusMinus), 0.6);
+    paintParenKey();
 
     // The left pad of the science, statistics and numeral modes used to be one grey for
     // everything; each family now has its own soft tint (see kcalc.kcfg).
-    applyColor(roleColor(RoleFunction), m_scientificButtons + QList<QAbstractButton *>{pbMod, pbReci, pbFactorial, pbSquare, pbPower, pbEE});
+    applyColor(roleColor(RoleFunction), {pbMod, pbReci, pbFactorial});
+    applyColor(roleColor(RolePower), {pbSquare, pbPower, pbEE});
+    m_trigColor = roleColor(RoleTrig);
+    paintTrigKeys();
+    applyColor(roleColor(RoleLog), {pbLog, pbLn});
+    applyColor(roleColor(RoleImaginary), {pbI});
     applyColor(roleColor(RoleMemory), {pbMemStore, pbMemClear, pbMemPlusMinus, pbMemRecall});
-    applyColor(roleColor(RoleStat), m_statButtons);
+    applyColor(roleColor(RoleStat), {pbNData, pbMean, pbSd, pbMed});
+    applyColor(roleColor(RoleStatData), {pbDat, pbCSt});
     applyColor(roleColor(RoleLogic), m_logicButtons);
-    applyColor(roleColor(RoleAdvanced), {pbShift, pbBackspace});
+    applyColor(roleColor(RoleAdvanced), {pbBackspace});
+    m_shiftColor = roleColor(RoleAdvanced);
+    paintShiftKey();
 
     // digits and the decimal separator are left unstyled by default (their color
     // entries default to the theme's own button color), but are still individually
@@ -2848,6 +2933,52 @@ void KCalculator::setColors()
     }
     applyColor(roleColor(RoleNumber), digitButtons);
     applyColor(roleColor(RoleComma), {pbPeriod});
+}
+
+//------------------------------------------------------------------------------
+// Name: paintShiftKey, paintTrigKeys, paintParenKey
+// Desc: the keys whose color also tells a state, repainted alone when it changes
+//------------------------------------------------------------------------------
+void KCalculator::paintShiftKey()
+{
+    paintKeys(m_shiftMode ? activeColorFor(m_shiftColor) : m_shiftColor, palette().color(QPalette::Window), {pbShift});
+}
+
+void KCalculator::paintTrigKeys()
+{
+    // Hyp lights up the keys it acts on, not only itself.
+    paintKeys(m_hypMode ? activeColorFor(m_trigColor) : m_trigColor, palette().color(QPalette::Window), {pbHyp, pbSin, pbCos, pbTan});
+}
+
+void KCalculator::paintParenKey()
+{
+    paintKeys(m_openParentheses > 0 ? m_parenPendingColor : m_parenColor, palette().color(QPalette::Window), {pbParenClose});
+}
+
+//------------------------------------------------------------------------------
+// Name: updateOpenParentheses
+// Desc: shows on the ) key how many parentheses are still to be closed
+//------------------------------------------------------------------------------
+void KCalculator::updateOpenParentheses()
+{
+    int open = 0;
+    const QString expression = input_display->text();
+    for (const QChar c : expression) {
+        if (c == QLatin1Char('(')) {
+            ++open;
+        } else if (c == QLatin1Char(')') && open > 0) {
+            --open;
+        }
+    }
+    if (open == m_openParentheses) {
+        return;
+    }
+    const bool repaint = (open > 0) != (m_openParentheses > 0);
+    m_openParentheses = open;
+    pbParenClose->setBadge(open);
+    if (repaint) {
+        paintParenKey();
+    }
 }
 
 //------------------------------------------------------------------------------

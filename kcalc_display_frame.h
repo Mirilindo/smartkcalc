@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <QColor>
 #include <QFrame>
 
 class KCalcDisplayFrame : public QFrame
@@ -15,4 +16,12 @@ class KCalcDisplayFrame : public QFrame
 
 public:
     explicit KCalcDisplayFrame(QWidget *parent = nullptr);
+
+    void setFillColor(const QColor &color);
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    QColor m_fillColor;
 };

@@ -54,6 +54,9 @@ public:
 
     void setFont(const QFont &fnt);
     void setTextColor(const QColor &color);
+    // A small number in the top right corner of the key, 0 for none.
+    void setBadge(int badge);
+    int badge() const;
     void setText(const QString &text); // reimp
     void setToolTip(const QString &tip); // reimp
 
@@ -73,4 +76,5 @@ private:
     QMap<ButtonModeFlags, ButtonMode> m_mode;
     QSize m_size;
     QColor m_textColor;
+    int m_badge = 0;
 };

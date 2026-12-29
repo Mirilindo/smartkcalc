@@ -21,7 +21,7 @@ field, *hue* says what the key does.
 | **Actions** | `AC` `C` `=` | the only saturated keys — and clear is never the same colour as equals |
 | **Numbers** | digits, decimal separator | the brightest surface and the largest mass |
 | **Operators** | `+` `−` `×` `÷` | one single hue, so they are found as a group |
-| **Everything else** | functions, memory, statistics, logic | the quietest keys: a soft tint per family, at the same low brightness |
+| **Everything else** | functions, memory, statistics, logic | the quietest keys: a soft tint per family, with a shade of its own for trigonometry, logarithms, powers, `i` and statistics data entry |
 
 In base 16 the hex digits `A`–`F` wear the digit colour, since that is what they are.
 Every role stays independently configurable in *Settings → Colours*, and a
@@ -37,6 +37,10 @@ it is entered, for every number in the expression, leaving decimals and exponent
 result follows `LC_NUMERIC`, so it reads `1,234,567.89` in an en_US locale and `1 234 567,89`
 in a French one. In Science mode it follows the SI instead, with groups of three on *both* sides
 of the decimal marker: `1 234 567.891 234`.
+
+**Keys that tell their state.** `Shift` lights up while it is on, and `Hyp` lights up together with
+the keys it acts on. The `)` key shows how many parentheses are still open.
+`MR` and `MC` are greyed out while the memory is empty. Clicking the result copies it.
 
 **A rearranged Simple keypad:** parentheses, clear and result keys placed for a more familiar
 reach, and consistent column and row spacing.

@@ -47,6 +47,10 @@
                           L 0.855 / C 0.045 here, L 0.37 in the dark palette), so that only
                           the HUE changes and the tiers above stay louder. One grey for the
                           whole left pad made those modes a wall of identical keys.
+                          Inside a family, the keys that go together are a shade apart
+                          (trigonometry, logarithms, powers, the imaginary unit, statistics
+                          data entry): see RoleTrig
+                          and its neighbours in kcalc.cpp.
                           The hex digits A-F are DIGITS in base 16 and take the digit colour.
 
          The stylesheet only sets the background: the label colour is computed per key from
