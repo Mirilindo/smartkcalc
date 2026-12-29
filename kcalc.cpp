@@ -50,7 +50,6 @@
 #include "kcalc_history.h"
 #include "kcalc_number_format.h"
 #include "kcalc_settings.h"
-#include "kcalc_statusbar.h"
 
 namespace
 {
@@ -65,6 +64,9 @@ const int kButtonCornerRadius = 8;
 // display and the buttons, it has no geometry of its own to scale against, so the factor
 // is flat. It stays under the result's size: the expression is what leads to it.
 const qreal kInputFontScale = 1.4;
+// Same for the value in the other bases, under the result.
+const qreal kOtherBasesFontScale = 1.3;
+const int kResultMinimumHeight = 60;
 
 // The two label colors the keys pick from. Deliberately not pure black/white (too harsh on a
 // filled key) and deliberately not the palette's text color: the key color is ours, so the
@@ -154,6 +156,13 @@ QColor darkColorFor(int role)
     }
 }
 
+// What the keys sit on under a light theme, whose own background is nearly white: the digits, the
+// largest group, barely showed on it. This grey lies between the two neutral groups instead, the
+// digits coming out lighter than it and the quiet keys (Shift, parentheses, %) darker. It has to
+// stay light and without a hue: a slate deep enough to carry every key took the quiet ones in.
+// A dark theme's background needs no help, all the keys being lighter than it already.
+const QColor kLightBody(0xdc, 0xdf, 0xe3);
+
 // WCAG relative luminance. Needed rather than QColor::lightness() because the perceived
 // weight of a color is not its HSL lightness: a saturated blue and a yellow of the same
 // lightness are nowhere near as readable behind the same label.
@@ -203,18 +212,19 @@ QColor activeColorFor(const QColor &color)
 // role, which stays the single thing the user picks.
 void paintKeys(const QColor &color, const QColor &window, const QList<QAbstractButton *> &buttons)
 {
-    // The fill alone delimits a key. Only one that would melt into the window (white digits on a
-    // light theme) keeps a thin frame.
-    const QString border = contrastRatio(color, window) < 1.25 ? QStringLiteral("1px solid %1").arg(color.darker(115).name()) : QStringLiteral("none");
+    // Drawn as a keycap: a deeper edge at the bottom, which gives way when the key goes down.
+    const QColor edge = color.darker(relativeLuminance(color) < 0.3 ? 150 : 128);
     const QColor textColor = keyTextColorFor(color);
-    const QString css = QStringLiteral(
-                            "QPushButton { background-color: %1; color: %6; border: %5; border-radius: %4px }"
-                            "QPushButton:hover { background-color: %2 }"
-                            "QPushButton:pressed { background-color: %3 }"
-                            "QPushButton:disabled { color: palette(mid); background-color: %7 }")
-                            .arg(color.name(), color.lighter(112).name(), color.darker(112).name())
-                            .arg(kButtonCornerRadius)
-                            .arg(border, textColor.name(), mixed(color, window, 0.6).name()); // a disabled key sinks into the window
+    const QString css =
+        QStringLiteral(
+            "QPushButton { background-color: %1; color: %6; border: none; border-bottom: 3px solid %5; border-radius: %4px }"
+            "QPushButton:hover { background-color: %2 }"
+            "QPushButton:pressed, QPushButton:checked { border-bottom: 1px solid %5; margin-top: 2px }"
+            "QPushButton:pressed { background-color: %3 }"
+            "QPushButton:disabled { color: palette(mid); background-color: %7; border-bottom-color: %8 }")
+            .arg(color.name(), color.lighter(112).name(), color.darker(112).name())
+            .arg(kButtonCornerRadius)
+            .arg(edge.name(), textColor.name(), mixed(color, window, 0.75).name(), mixed(edge, window, 0.75).name()); // a disabled key sinks into the window
     for (QAbstractButton *const btn : buttons) {
         // KCalcButton paints its own label (rich text, for keys like x^2), so the stylesheet's
         // color: never reaches it and has to be pushed in -- before the stylesheet, whose
@@ -251,7 +261,6 @@ KCalculator::KCalculator(QWidget *parent)
     // setup interface (order is critical)
     setupUi(central);
     setupMainActions();
-    setStatusBar(new KCalcStatusBar(this));
     createGUI();
     // An open menu receives the Ctrl release in our place, without deactivating the window:
     // same stuck shortcuts as in event(), so put the labels back as the menu opens.
@@ -268,14 +277,24 @@ KCalculator::KCalculator(QWidget *parent)
 
     toolBar()->hide(); // hide by default
 
-    numeralSystemComboBox->addItem(i18nc("Hexadecimal numeral system", "Hex"), HexMode);
-    numeralSystemComboBox->addItem(i18nc("Decimal numeral system", "Dec"), DecMode);
-    numeralSystemComboBox->addItem(i18nc("Octal numeral system", "Oct"), OctMode);
-    numeralSystemComboBox->addItem(i18nc("Binary numeral system", "Bin"), BinMode);
-    numeralSystemComboBox->setCurrentIndex(-1);
-    connect(numeralSystemComboBox, &QComboBox::currentIndexChanged, this, &KCalculator::slotBaseSelected);
-    connect(numeralSystemComboBox, &QComboBox::activated, this, [this]() {
-        KCalcSettings::setBaseMode(numeralSystemComboBox->currentData().toInt());
+    hexButton->setText(i18nc("Hexadecimal numeral system", "Hex"));
+    decButton->setText(i18nc("Decimal numeral system", "Dec"));
+    octButton->setText(i18nc("Octal numeral system", "Oct"));
+    binButton->setText(i18nc("Binary numeral system", "Bin"));
+    m_baseChooseGroup = new QButtonGroup(this);
+    m_baseChooseGroup->setExclusive(true);
+    m_baseChooseGroup->addButton(hexButton, HexMode);
+    m_baseChooseGroup->addButton(decButton, DecMode);
+    m_baseChooseGroup->addButton(octButton, OctMode);
+    m_baseChooseGroup->addButton(binButton, BinMode);
+    connect(m_baseChooseGroup, &QButtonGroup::idToggled, this, [this](int, bool checked) {
+        if (checked) { // the one that goes off says nothing new
+            slotBaseSelected();
+        }
+    });
+    // Only a base the user picked is remembered, not the return to decimal in the other modes.
+    connect(m_baseChooseGroup, &QButtonGroup::idClicked, this, [](int base) {
+        KCalcSettings::setBaseMode(base);
     });
 
     m_angleChooseGroup = new QButtonGroup(this);
@@ -283,6 +302,9 @@ KCalculator::KCalculator(QWidget *parent)
     m_angleChooseGroup->addButton(degRadio, DegMode);
     m_angleChooseGroup->addButton(radRadio, RadMode);
     m_angleChooseGroup->addButton(gradRadio, GradMode);
+    for (QAbstractButton *const button : m_angleChooseGroup->buttons() + m_baseChooseGroup->buttons()) {
+        KAcceleratorManager::setNoAccel(button); // no underlined letter, not even one added by the desktop
+    }
     connect(m_angleChooseGroup, &QButtonGroup::buttonToggled, this, &KCalculator::slotAngleSelected);
 
     // additional menu setup
@@ -425,15 +447,6 @@ KCalcConstMenu *KCalculator::createConstantsMenu()
         Q_EMIT switchShowAccels(false);
     });
     return menu;
-}
-
-//------------------------------------------------------------------------------
-// Name: statusBar
-// Desc: returns a pointer to the status bar
-//------------------------------------------------------------------------------
-KCalcStatusBar *KCalculator::statusBar()
-{
-    return static_cast<KCalcStatusBar *>(KXmlGuiWindow::statusBar());
 }
 
 //------------------------------------------------------------------------------
@@ -973,34 +986,28 @@ void KCalculator::slotConstantToDisplay(const ScienceConstant &constChosen)
 //------------------------------------------------------------------------------
 void KCalculator::slotBaseSelected()
 {
-    const int base = numeralSystemComboBox->currentData().toInt();
+    const int base = m_baseChooseGroup->checkedId();
     int currentBase = 0;
 
-    // set display & statusbar (if item exist in statusbar)
-    statusBar()->setBase(base);
+    // set display
     switch (base) {
     case BinMode:
         currentBase = calc_display->setBase(KCalcNumberBase(2));
-        base_label->setText(QStringLiteral("Bin"));
         m_baseMode = 2;
         break;
     case OctMode:
         currentBase = calc_display->setBase(KCalcNumberBase(8));
-        base_label->setText(QStringLiteral("Oct"));
         m_baseMode = 8;
         break;
     case DecMode:
         currentBase = calc_display->setBase(KCalcNumberBase(10));
-        base_label->setText(QStringLiteral("Dec"));
         m_baseMode = 10;
         break;
     case HexMode:
         currentBase = calc_display->setBase(KCalcNumberBase(16));
-        base_label->setText(QStringLiteral("Hex"));
         m_baseMode = 16;
         break;
     default:
-        base_label->setText(QStringLiteral("Error"));
         return;
     }
 
@@ -1067,7 +1074,7 @@ void KCalculator::keyPressEvent(QKeyEvent *e)
     // Workaround for bug #283521
     // Unfortunately adding multiple shortcuts (A, Shift+A) to pushbuttons
     // does not work properly, so we handle the A-F keypresses with shift in Hex mode here
-    if (numeralSystemComboBox->currentData() == HexMode && e->modifiers() & Qt::ShiftModifier) {
+    if (m_baseMode == 16 && e->modifiers() & Qt::ShiftModifier) {
         switch (e->key()) {
         case Qt::Key_A:
             pbA->animateClick();
@@ -1115,21 +1122,6 @@ void KCalculator::slotAngleSelected(QAbstractButton *button, bool checked)
         m_angleMode = mode;
         m_parser.setTrigonometricMode(m_angleMode);
 
-        statusBar()->setAngleMode(KCalcStatusBar::AngleMode(mode));
-        switch (mode) {
-        case DegMode:
-            angle_units_label->setText(QStringLiteral("Deg"));
-            break;
-        case RadMode:
-            angle_units_label->setText(QStringLiteral("Rad"));
-            break;
-        case GradMode:
-            angle_units_label->setText(QStringLiteral("Gra"));
-            break;
-        default: // we shouldn't ever end up here
-            m_angleMode = RadMode;
-        }
-
         KCalcSettings::setAngleMode(m_angleMode);
         slotInputChanged();
     }
@@ -1155,7 +1147,6 @@ void KCalculator::slotShifttoggled(bool flag)
     Q_EMIT switchMode(ModeShift, flag);
     paintShiftKey();
 
-    statusBar()->setShiftIndicator(m_shiftMode);
     if (m_shiftMode) {
         shift_label->setText(i18nc("Second function mode", "Shift"));
     } else {
@@ -1184,7 +1175,6 @@ void KCalculator::setMemoryInUse(bool inUse)
 {
     pbMemRecall->setEnabled(inUse);
     pbMemClear->setEnabled(inUse);
-    statusBar()->setMemoryIndicator(inUse);
     memory_label->setText(inUse ? QStringLiteral("M") : QString());
 }
 
@@ -1859,7 +1849,6 @@ void KCalculator::slotStatDataInputclicked()
         this->input_display->slotSetHardOverwrite();
         input_display->insert(i18n("Last stat data erased"));
         m_core.statDataDel();
-        statusBar()->showMessage(i18n("Last stat data erased"), 3000);
         calc_history->addToHistory(i18n("Last stat data erased"), true);
         updateDisplay(UpdateClear);
     }
@@ -1875,7 +1864,6 @@ void KCalculator::slotStatClearDataclicked()
     this->input_display->insert(i18n("Stat mem cleared"));
     this->input_display->slotSetHardOverwrite();
     m_core.statClearAll();
-    statusBar()->showMessage(i18n("Stat mem cleared"), 3000);
     calc_history->addToHistory(i18n("Stat mem cleared"), true);
 
     if (m_shiftMode) {
@@ -2340,7 +2328,7 @@ void KCalculator::showStatButtons(bool toggled)
 void KCalculator::showScienceButtons(bool toggled)
 {
     if (toggled) {
-        angle_units_label->show();
+        angle_selector->show();
         for (QAbstractButton *btn : std::as_const(m_scientificButtons)) {
             btn->show();
         }
@@ -2350,9 +2338,8 @@ void KCalculator::showScienceButtons(bool toggled)
         }
 
         setAngle();
-        statusBar()->setAngleModeIndicatorVisible(true);
     } else {
-        angle_units_label->hide();
+        angle_selector->hide();
         for (QAbstractButton *btn : std::as_const(m_scientificButtons)) {
             btn->hide();
         }
@@ -2361,8 +2348,6 @@ void KCalculator::showScienceButtons(bool toggled)
         for (QAbstractButton *btn : buttons) {
             btn->hide();
         }
-
-        statusBar()->setAngleModeIndicatorVisible(false);
     }
 }
 
@@ -2373,7 +2358,7 @@ void KCalculator::showScienceButtons(bool toggled)
 void KCalculator::showLogicButtons(bool toggled)
 {
     if (toggled) {
-        base_label->show();
+        base_selector->show();
         mBitset->setEnabled(true);
         connect(mBitset, &KCalcBitset::valueChanged, this, &KCalculator::slotBitsetChanged);
         connect(calc_display, &KCalcDisplay::changedAmount, this, &KCalculator::slotUpdateBitset);
@@ -2383,9 +2368,7 @@ void KCalculator::showLogicButtons(bool toggled)
         }
 
         setBase();
-        statusBar()->setBaseIndicatorVisible(true);
 
-        numeralSystemComboBox->show();
         numeralSystemView->show();
 
         connect(calc_display, &KCalcDisplay::changedAmount, this, &KCalculator::slotBaseModeAmountChanged);
@@ -2394,7 +2377,7 @@ void KCalculator::showLogicButtons(bool toggled)
             (m_numButtonGroup->button(i))->show();
         }
     } else {
-        base_label->hide();
+        base_selector->hide();
         mBitset->setEnabled(false);
         disconnect(mBitset, &KCalcBitset::valueChanged, this, &KCalculator::slotBitsetChanged);
         disconnect(calc_display, &KCalcDisplay::changedAmount, this, &KCalculator::slotUpdateBitset);
@@ -2403,15 +2386,12 @@ void KCalculator::showLogicButtons(bool toggled)
             btn->hide();
         }
 
-        numeralSystemComboBox->hide();
         numeralSystemView->hide();
 
-        numeralSystemComboBox->setCurrentIndex(numeralSystemComboBox->findData(DecMode));
+        decButton->setChecked(true);
 
         connect(calc_display, &KCalcDisplay::changedAmount, this, &KCalculator::slotBaseModeAmountChanged);
 
-        statusBar()->setBaseIndicatorVisible(false);
-        base_label->setText(QStringLiteral("Dec"));
         for (int i = 10; i < 16; ++i) {
             (m_numButtonGroup->button(i))->hide();
         }
@@ -2481,7 +2461,6 @@ void KCalculator::slotBitsetshow(bool toggled)
     bool wasMinimumSize = isMinimumSize();
 
     mBitset->setVisible(toggled);
-    setBitsetLayoutActive(toggled);
     if (KCalcSettings::calculatorMode() == KCalcSettings::EnumCalculatorMode::numeral) {
         KCalcSettings::setShowBitset(toggled);
     }
@@ -2767,13 +2746,32 @@ void KCalculator::setColors()
     calc_display->changeSettings();
     calc_history->changeSettings();
 
-    // The display is one block: the result in full, the expression that leads to it quieter.
-    const QPalette display = calc_display->palette();
-    calc_display_frame->setFillColor(display.color(QPalette::Base));
+    // One block in two tones: the result on its own surface, what leads to it around, quieter.
+    const KCalcDisplay::Colors display = KCalcDisplay::colors();
+    calc_display_frame->setFillColor(display.surround);
     QPalette input = input_display->palette();
-    input.setColor(QPalette::Base, display.color(QPalette::Base));
-    input.setColor(QPalette::Text, mixed(display.color(QPalette::Text), display.color(QPalette::Base), 0.3));
+    input.setColor(QPalette::Base, display.surround);
+    input.setColor(QPalette::Text, display.muted);
     input_display->setPalette(input);
+    for (QLabel *const label : {shift_label, memory_label, copied_label}) {
+        QPalette p = label->palette();
+        p.setColor(QPalette::WindowText, display.muted);
+        label->setPalette(p);
+    }
+    QPalette otherBases = numeralSystemView->palette();
+    otherBases.setColor(QPalette::WindowText, display.muted);
+    numeralSystemView->setPalette(otherBases);
+    // The angle units, and the bases, each as one switch recessed like the result.
+    const QString selectorCss =
+        QStringLiteral(
+            "QFrame { background-color: %1; border-radius: 6px }"
+            "QPushButton { color: %2; background-color: transparent; padding: 0 8px; border: 1px solid transparent; border-radius: 4px }"
+            "QPushButton:hover { color: %3 }"
+            "QPushButton:focus { border-color: %2 }"
+            "QPushButton:checked { color: %3; background-color: %4 }")
+            .arg(display.base.name(), display.muted.name(), display.text.name(), mixed(display.surround, display.text, 0.16).name());
+    angle_selector->setStyleSheet(selectorCss);
+    base_selector->setStyleSheet(selectorCss);
 
     // Which scheme are we actually drawn in? Read from the palette this window will be
     // painted with -- not from QStyleHints::colorScheme(), and not from the desktop's stated
@@ -2872,7 +2870,11 @@ void KCalculator::setColors()
         return (dark && item && item->isDefault()) ? darkColorFor(role) : configured;
     };
 
-    const QColor window = palette().color(QPalette::Window);
+    const QColor window = dark ? palette().color(QPalette::Window) : kLightBody;
+    QPalette body = centralWidget()->palette();
+    body.setColor(QPalette::Window, window);
+    centralWidget()->setPalette(body);
+    centralWidget()->setAutoFillBackground(true);
     auto applyColor = [&window](const QColor &color, const QList<QAbstractButton *> &buttons) {
         paintKeys(color, window, buttons);
     };
@@ -2941,18 +2943,18 @@ void KCalculator::setColors()
 //------------------------------------------------------------------------------
 void KCalculator::paintShiftKey()
 {
-    paintKeys(m_shiftMode ? activeColorFor(m_shiftColor) : m_shiftColor, palette().color(QPalette::Window), {pbShift});
+    paintKeys(m_shiftMode ? activeColorFor(m_shiftColor) : m_shiftColor, centralWidget()->palette().color(QPalette::Window), {pbShift});
 }
 
 void KCalculator::paintTrigKeys()
 {
     // Hyp lights up the keys it acts on, not only itself.
-    paintKeys(m_hypMode ? activeColorFor(m_trigColor) : m_trigColor, palette().color(QPalette::Window), {pbHyp, pbSin, pbCos, pbTan});
+    paintKeys(m_hypMode ? activeColorFor(m_trigColor) : m_trigColor, centralWidget()->palette().color(QPalette::Window), {pbHyp, pbSin, pbCos, pbTan});
 }
 
 void KCalculator::paintParenKey()
 {
-    paintKeys(m_openParentheses > 0 ? m_parenPendingColor : m_parenColor, palette().color(QPalette::Window), {pbParenClose});
+    paintKeys(m_openParentheses > 0 ? m_parenPendingColor : m_parenColor, centralWidget()->palette().color(QPalette::Window), {pbParenClose});
 }
 
 //------------------------------------------------------------------------------
@@ -2991,16 +2993,30 @@ void KCalculator::setFonts()
     // display or the buttons), so just bump the default UI font size by a flat factor.
     // Recomputed from QApplication::font() every time (never from input_display's own,
     // already-scaled font) so repeated calls to setFonts() don't compound the increase.
-    QFont inputFont = input_display->font();
-    const QFont appFont = QApplication::font();
-    if (appFont.pointSizeF() > 0) {
-        inputFont.setPointSizeF(appFont.pointSizeF() * kInputFontScale);
-    } else {
-        // A font specified in pixels reports pointSizeF() == -1, and setPointSizeF() rejects
-        // anything non-positive -- scaling it would silently leave the font untouched.
-        inputFont.setPixelSize(qRound(appFont.pixelSize() * kInputFontScale));
+    const auto setScaledFont = [](QWidget *widget, qreal scale) {
+        QFont font = widget->font();
+        const QFont appFont = QApplication::font();
+        if (appFont.pointSizeF() > 0) {
+            font.setPointSizeF(appFont.pointSizeF() * scale);
+        } else {
+            // A font specified in pixels reports pointSizeF() == -1, and setPointSizeF() rejects
+            // anything non-positive -- scaling it would silently leave the font untouched.
+            font.setPixelSize(qRound(appFont.pixelSize() * scale));
+        }
+        widget->setFont(font);
+    };
+    setScaledFont(input_display, kInputFontScale);
+    setScaledFont(numeralSystemView, kOtherBasesFontScale);
+
+    // The display keeps the same proportions in every mode, whether or not it holds a selector
+    // and the value in the other bases.
+    int selectorHeight = 0;
+    for (QWidget *const selector : {angle_selector, base_selector}) {
+        selector->ensurePolished();
+        selectorHeight = qMax(selectorHeight, selector->sizeHint().height());
     }
-    input_display->setFont(inputFont);
+    shift_label->setMinimumHeight(selectorHeight);
+    calc_display->setMinimumHeight(kResultMinimumHeight + numeralSystemView->sizeHint().height());
 
     // Get the font selected in the settings
     QFont buttonFont = baseFont();
@@ -3128,15 +3144,6 @@ void KCalculator::setLeftPadLayoutActive(bool active)
 }
 
 //------------------------------------------------------------------------------
-// Name: setBitsetLayoutActive
-// Desc: Enable/disable whether mBitset affects the layout
-//------------------------------------------------------------------------------
-void KCalculator::setBitsetLayoutActive(bool active)
-{
-    firstVerticalLayout->setStretch(1, (int)active); // 0 or 1
-}
-
-//------------------------------------------------------------------------------
 // Name: event
 // Desc: catch application's palette and font change events
 //------------------------------------------------------------------------------
@@ -3205,7 +3212,9 @@ void KCalculator::setAngle()
 //------------------------------------------------------------------------------
 void KCalculator::setBase()
 {
-    numeralSystemComboBox->setCurrentIndex(numeralSystemComboBox->findData(KCalcSettings::baseMode()));
+    if (QAbstractButton *const button = m_baseChooseGroup->button(KCalcSettings::baseMode())) {
+        button->setChecked(true);
+    }
 }
 
 //------------------------------------------------------------------------------

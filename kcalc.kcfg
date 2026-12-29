@@ -43,7 +43,7 @@
                           previous default had this inverted, with the advanced keys in the
                           loudest orange. Those advanced keys are split into FAMILIES
                           (functions, memory, statistics, logic), each with a soft tint of its
-                          own: same lightness as the tier-4 grey and low chroma (OKLCH
+                          own: one lightness and a low chroma (OKLCH
                           L 0.855 / C 0.045 here, L 0.37 in the dark palette), so that only
                           the HUE changes and the tiers above stay louder. One grey for the
                           whole left pad made those modes a wall of identical keys.
@@ -52,6 +52,10 @@
                           data entry): see RoleTrig
                           and its neighbours in kcalc.cpp.
                           The hex digits A-F are DIGITS in base 16 and take the digit colour.
+
+         In the light scheme the keypad lies on a grey of its own (kLightBody in kcalc.cpp),
+         between the two neutral groups: digits and separator lighter than it, the greys of
+         tier 4 darker. Changing one of the three means checking the other two.
 
          The stylesheet only sets the background: the label colour is computed per key from
          its contrast against the fill (keyTextColorFor() in kcalc.cpp). That is what makes a
@@ -65,7 +69,7 @@
          =================================================================================== -->
     <entry name="ConstantsButtonsColor" type="Color">
       <label>The color of constants buttons.</label>
-      <default>#c3ccd5</default>
+      <default>#a1aebb</default>
     </entry>
     <entry name="ClearButtonsColor" type="Color">
       <label>The color of the clear buttons (AC, C).</label>
@@ -85,15 +89,15 @@
     </entry>
     <entry name="PercentSqrtButtonsColor" type="Color">
       <label>The color of the percent and square root buttons (%, √).</label>
-      <default>#d5dde5</default>
+      <default>#b8c3ce</default>
     </entry>
     <entry name="SignParenButtonsColor" type="Color">
       <label>The color of the sign-change and parenthesis buttons (±, (, )).</label>
-      <default>#d5dde5</default>
+      <default>#b8c3ce</default>
     </entry>
     <entry name="AdvancedButtonsColor" type="Color">
       <label>The color of the remaining utility buttons (Shift, backspace).</label>
-      <default>#c3ccd5</default>
+      <default>#a1aebb</default>
     </entry>
     <entry name="FunctionButtonsColor" type="Color">
       <label>The color of the scientific function buttons (sin, log, x², x!, mod...).</label>
@@ -117,7 +121,7 @@
     </entry>
     <entry name="CommaButtonsColor" type="Color">
       <label>The color of the decimal separator button.</label>
-      <default>#dbe3ea</default>
+      <default>#f1f4f7</default>
     </entry>
   </group>
   <group name="Font">

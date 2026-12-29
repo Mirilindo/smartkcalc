@@ -23,13 +23,18 @@
 #include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QStandardPaths>
+#include <QStatusBar>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWindow>
 
+#include <algorithm>
+#include <array>
 #include <clocale>
+#include <cmath>
 #include <memory>
 
 #define QS(s) QStringLiteral(s)
@@ -159,6 +164,62 @@ private Q_SLOTS:
         KCalcSettings::setFunctionButtonsColor(before);
     }
 
+    // Under a light theme and a dark one, no key melts into what it sits on.
+    void testKeysStandOutFromTheBackground()
+    {
+        // Distance in OKLab, times 100: unlike a contrast ratio it counts the hue, which is what tells
+        // a pastel key from a grey of the same lightness.
+        const auto distance = [](const QColor &first, const QColor &second) {
+            const auto lab = [](const QColor &c) {
+                const auto channel = [](double v) {
+                    return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+                };
+                const double r = channel(c.redF());
+                const double g = channel(c.greenF());
+                const double b = channel(c.blueF());
+                const double l = std::cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+                const double m = std::cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+                const double s = std::cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+                return std::array{0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+                                  1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                                  0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s};
+            };
+            const auto a = lab(first);
+            const auto b = lab(second);
+            return 100 * std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        };
+        const QPalette before = QApplication::palette();
+        const auto restore = qScopeGuard([&before] {
+            QApplication::setPalette(before);
+        });
+        for (const QColor &theme : {QColor(0xef, 0xf0, 0xf1), QColor(0x20, 0x23, 0x26)}) {
+            QApplication::setPalette(QPalette(theme));
+            QCoreApplication::processEvents();
+            const bool dark = theme.lightnessF() < 0.5;
+            const auto *const frame = m_calc->findChild<QWidget *>(QS("calc_display_frame"));
+            // Read off the pixels, in the margin beside the display.
+            const QColor body = m_calc->grab().toImage().pixelColor(frame->mapTo(m_calc.get(), QPoint(3, frame->height() / 2)));
+            QCOMPARE(body == theme, dark);
+            for (const char *mode : {"slotSetStatisticMode", "slotSetNumeralMode", "slotSetSimpleMode"}) {
+                QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+                const auto keys = m_calc->findChildren<KCalcButton *>();
+                for (const KCalcButton *const key : keys) {
+                    if (!key->isVisible() || !key->isEnabled()) {
+                        continue;
+                    }
+                    static const QRegularExpression fill(QS("background-color: (#[0-9a-f]{6})"));
+                    const QColor color(fill.match(key->styleSheet()).captured(1));
+                    QVERIFY2(color.isValid(), qPrintable(key->objectName()));
+                    const double apart = distance(color, body);
+                    QVERIFY2(apart > 6, qPrintable(QS("%1 %2 on %3: %4").arg(key->objectName(), color.name(), body.name()).arg(apart)));
+                    if (!dark && key->objectName() == QS("pb5")) {
+                        QVERIFY(apart > 9); // the digits, white on a light theme, are why it is not used as it is
+                    }
+                }
+            }
+        }
+    }
+
     void testToggledKeysLightUp()
     {
         const auto key = [this](const char *name) {
@@ -278,6 +339,212 @@ private Q_SLOTS:
         QCOMPARE(clipboard->text(), QS("kept")); // an error message is not a result
     }
 
+    void testAngleSelectorInTheDisplay()
+    {
+        auto *const selector = m_calc->findChild<QWidget *>(QS("angle_selector"));
+        const auto *const frame = m_calc->findChild<QWidget *>(QS("calc_display_frame"));
+        const auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(selector && selector->isVisible() && frame->isAncestorOf(selector));
+
+        // Nothing but the word on each: no radio dot in the margin, no underlined letter.
+        const QList<QAbstractButton *> units = selector->findChildren<QAbstractButton *>();
+        QCOMPARE(units.size(), 3);
+        for (QAbstractButton *const unit : units) {
+            QVERIFY(!unit->text().contains(QLatin1Char('&')));
+            const QImage image = unit->grab().toImage();
+            const QColor background = image.pixelColor(5, image.height() / 2);
+            for (int x = 4; x < 8; ++x) {
+                for (int y = 3; y < image.height() - 3; ++y) {
+                    QCOMPARE(image.pixelColor(x, y), background);
+                }
+            }
+        }
+
+        m_calc->findChild<QLineEdit *>(QS("input_display"))->insert(QS("sin(90)"));
+        QTest::mouseClick(m_calc->findChild<QWidget *>(QS("radRadio")), Qt::LeftButton);
+        QVERIFY(result->text() != QS("1"));
+        QTest::mouseClick(m_calc->findChild<QWidget *>(QS("degRadio")), Qt::LeftButton);
+        QCOMPARE(result->text(), QS("1"));
+
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetSimpleMode"));
+        QVERIFY(!selector->isVisible());
+    }
+
+    void testBaseSelectorInTheDisplay()
+    {
+        const uint savedBase = KCalcSettings::baseMode();
+        const auto restore = qScopeGuard([savedBase] {
+            KCalcSettings::setBaseMode(savedBase);
+        });
+        KCalcSettings::setBaseMode(10);
+        auto *const selector = m_calc->findChild<QWidget *>(QS("base_selector"));
+        const auto *const frame = m_calc->findChild<QWidget *>(QS("calc_display_frame"));
+        const auto *const others = m_calc->findChild<QWidget *>(QS("numeralSystemView"));
+        const auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        const auto key = [this](const char *name) {
+            return m_calc->findChild<QAbstractButton *>(QLatin1String(name));
+        };
+        QVERIFY(selector && !selector->isVisible() && !others->isVisible());
+
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        QVERIFY(selector->isVisible() && frame->isAncestorOf(selector));
+        QVERIFY(others->isVisible() && frame->isAncestorOf(others));
+        QVERIFY(!m_calc->findChild<QWidget *>(QS("angle_selector"))->isVisible());
+        QCOMPARE(selector->findChildren<QAbstractButton *>().size(), 4);
+        QVERIFY(key("decButton")->isChecked() && !key("pbA")->isEnabled());
+
+        input->insert(QS("255"));
+        QTest::mouseClick(key("hexButton"), Qt::LeftButton);
+        QCOMPARE(KCalcSettings::baseMode(), 16U);
+        QVERIFY(key("pbA")->isEnabled() && !key("pbPeriod")->isEnabled());
+        m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
+        input->insert(QS("FF+1"));
+        QCOMPARE(result->text(), QS("1 00")); // hexadecimal digits go in pairs
+        QTest::mouseClick(key("binButton"), Qt::LeftButton);
+        QVERIFY(!key("pb2")->isEnabled() && key("pb1")->isEnabled());
+        QTest::mouseClick(key("octButton"), Qt::LeftButton);
+        QVERIFY(!key("pb8")->isEnabled() && key("pb7")->isEnabled());
+
+        // It lies on the result: a click there does not copy, and the result shrinks to leave it room.
+        QClipboard *const clipboard = QGuiApplication::clipboard();
+        clipboard->setText(QS("kept"));
+        const auto rows = others->findChildren<QLabel *>();
+        for (QLabel *const row : rows) {
+            QTest::mouseClick(row, Qt::LeftButton);
+        }
+        QCOMPARE(clipboard->text(), QS("kept"));
+        m_calc->resize(756, 800);
+        QTest::qWait(20);
+        const qreal besideOthers = result->font().pointSizeF();
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QTest::qWait(20);
+        QVERIFY(result->font().pointSizeF() > besideOthers);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        QTest::qWait(20);
+        QCOMPARE(result->font().pointSizeF(), besideOthers);
+
+        // The other modes calculate in decimal, and the base picked here is there on return.
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QVERIFY(!selector->isVisible() && !others->isVisible());
+        QVERIFY(key("decButton")->isChecked() && key("pb9")->isEnabled());
+        QCOMPARE(KCalcSettings::baseMode(), 8U);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        QVERIFY(key("octButton")->isChecked() && !key("pb8")->isEnabled());
+    }
+
+    // There is no status bar: the display alone says what the calculator is set to.
+    void testTheDisplaySaysWhatIsSet()
+    {
+        QVERIFY(!m_calc->findChild<QStatusBar *>());
+        const auto *const frame = m_calc->findChild<QWidget *>(QS("calc_display_frame"));
+        const auto shown = [frame] {
+            QStringList texts;
+            const auto labels = frame->findChildren<QLabel *>(QRegularExpression(QS("^(shift|memory)_label$")));
+            for (const QLabel *const label : labels) {
+                if (label->isVisible() && !label->text().isEmpty()) {
+                    texts << label->text();
+                }
+            }
+            const auto switches = frame->findChildren<QPushButton *>();
+            for (const QPushButton *const button : switches) {
+                if (button->isVisible() && button->isChecked()) {
+                    texts << button->text();
+                }
+            }
+            texts.sort();
+            return texts;
+        };
+        KCalcSettings::setBaseMode(16);
+        const auto restore = qScopeGuard([] {
+            KCalcSettings::setBaseMode(10);
+        });
+        QTest::mouseClick(m_calc->findChild<QWidget *>(QS("radRadio")), Qt::LeftButton);
+        QCOMPARE(shown(), QStringList({QS("Rad")}));
+        m_calc->findChild<QLineEdit *>(QS("input_display"))->insert(QS("5"));
+        m_calc->findChild<QAbstractButton *>(QS("pbMemStore"))->click();
+        for (const auto &[mode, setting] : {std::pair("slotSetStatisticMode", QS("Rad")), std::pair("slotSetNumeralMode", QS("Hex"))}) {
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+            auto *const shift = m_calc->findChild<QAbstractButton *>(QS("pbShift"));
+            shift->click();
+            QStringList expected{QS("M"), QS("Shift"), setting};
+            expected.sort();
+            QCOMPARE(shown(), expected);
+            shift->click();
+            expected.removeOne(QS("Shift"));
+            QCOMPARE(shown(), expected);
+        }
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QTest::mouseClick(m_calc->findChild<QWidget *>(QS("degRadio")), Qt::LeftButton);
+    }
+
+    // The light and the dark part of the display keep their size from one mode to the next.
+    void testDisplayHasTheSameProportionsInEveryMode()
+    {
+        const bool bitset = KCalcSettings::showBitset();
+        const auto *const frame = m_calc->findChild<QWidget *>(QS("calc_display_frame"));
+        const auto *const result = m_calc->findChild<QWidget *>(QS("calc_display"));
+        const QSize size(756, 800);
+        QRect light;
+        QRect dark;
+        for (const bool bits : {false, true}) {
+            KCalcSettings::setShowBitset(bits);
+            for (const char *mode : {"slotSetSimpleMode", "slotSetScienceMode", "slotSetStatisticMode", "slotSetNumeralMode"}) {
+                QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+                m_calc->resize(size);
+                QTest::qWait(20);
+                QCOMPARE(m_calc->size(), size);
+                if (light.isNull()) {
+                    light = frame->geometry();
+                    dark = result->geometry();
+                }
+                QCOMPARE(frame->geometry(), light);
+                QCOMPARE(result->geometry(), dark);
+            }
+            QCOMPARE(m_calc->findChild<QWidget *>(QS("mBitset"))->isVisible(), bits);
+        }
+        KCalcSettings::setShowBitset(bitset);
+
+        // As thick below the result as on its sides; the frame leaves 8 px of window on each.
+        const int side = dark.left() - 8;
+        QCOMPARE(frame->width() - 8 - (dark.right() + 1), side);
+        QCOMPARE(frame->height() - (dark.bottom() + 1), side);
+    }
+
+    // The value in the other bases comes and goes while one types: the keys must not follow.
+    void testKeysStayPutWhileTypingANumber()
+    {
+        KCalcSettings::setBaseMode(10);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        QCoreApplication::processEvents();
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        const auto *const others = m_calc->findChild<QWidget *>(QS("numeralSystemView"));
+        const auto place = [this](const char *name) {
+            const auto *const w = m_calc->findChild<QWidget *>(QLatin1String(name));
+            return QRect(w->mapTo(m_calc.get(), QPoint()), w->size());
+        };
+        const auto shown = [others] {
+            const auto labels = others->findChildren<QWidget *>(Qt::FindDirectChildrenOnly);
+            return std::count_if(labels.begin(), labels.end(), [](const QWidget *w) {
+                return w->isVisible();
+            });
+        };
+        const QSize window = m_calc->size();
+        const QRect seven = place("pb7");
+        const QRect result = place("calc_display");
+        QCOMPARE(shown(), 0);
+        for (const QString &text : {QS("5"), QS("5+"), QS("5+3"), QS("18446744073709551615"), QString()}) {
+            input->clear();
+            input->insert(text);
+            QCoreApplication::processEvents();
+            QCOMPARE(shown(), text.isEmpty() || text == QS("5+") ? 0 : 3);
+            QCOMPARE(place("pb7"), seven);
+            QCOMPARE(place("calc_display"), result);
+            QCOMPARE(m_calc->size(), window);
+            QVERIFY(place("calc_display").contains(place("numeralSystemView"))); // 64 binary digits included
+        }
+    }
+
     // x² and Dat are two rows high, like +, and every column of the left pad ends level.
     void testTallKeys()
     {
@@ -296,6 +563,14 @@ private Q_SLOTS:
         QVERIFY(level(geometry("pbDat").bottom(), geometry("pbLn").bottom()));
         QVERIFY(level(geometry("pbCSt").bottom(), geometry("pbI").bottom()));
         QVERIFY(level(geometry("pbEE").bottom(), geometry("pbI").bottom()));
+
+        // Same in the numeral system mode, where nothing else fills the last row.
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        QTRY_VERIFY(geometry("pbCmp").isValid());
+        QVERIFY(level(geometry("pbCmp").top(), geometry("pbPower").top()));
+        QVERIFY(level(geometry("pbCmp").bottom(), geometry("pbEE").bottom()));
+        QVERIFY(level(geometry("pbF").top(), geometry("pbPower").top()));
+        QVERIFY(level(geometry("pbF").bottom(), geometry("pbEE").bottom()));
     }
 
     void testCtrlHeldAndReleasedInTheWindow()

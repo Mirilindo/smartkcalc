@@ -14,7 +14,7 @@
    <item>
     <widget class="QCheckBox" name="kcfg_FollowSystemTheme">
      <property name="text">
-      <string>Follow system color scheme</string>
+      <string>Use the default display colors</string>
      </property>
      <property name="checked">
       <bool>true</bool>

@@ -5,6 +5,7 @@
 */
 
 #include "kcalc_history.h"
+#include "kcalc_display.h"
 #include "kcalc_settings.h"
 #include <math.h>
 
@@ -99,11 +100,11 @@ void KCalcHistory::clearHistory()
 //------------------------------------------------------------------------------
 void KCalcHistory::changeSettings()
 {
-    KColorScheme schemeView(QPalette::Active, KColorScheme::View);
     QPalette pal = palette();
 
-    pal.setColor(QPalette::Text, KCalcSettings::followSystemTheme() ? schemeView.foreground().color() : KCalcSettings::foreColor());
-    pal.setColor(QPalette::Base, KCalcSettings::followSystemTheme() ? schemeView.background().color() : KCalcSettings::backColor());
+    const KCalcDisplay::Colors display = KCalcDisplay::colors();
+    pal.setColor(QPalette::Text, display.text);
+    pal.setColor(QPalette::Base, display.surround);
 
     setPalette(pal);
 

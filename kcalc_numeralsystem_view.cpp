@@ -88,10 +88,21 @@ KCalcNumeralSystemView::KCalcNumeralSystemView(QWidget *parent)
 
     QHBoxLayout *layout = new QHBoxLayout;
     layout->setSpacing(12);
+    layout->setContentsMargins(0, 4, 0, 0);
+    // It lies on the result, where a click copies: that is not what a click here is about.
+    setAttribute(Qt::WA_NoMousePropagation);
+    setCursor(Qt::ArrowCursor);
     layout->addWidget(m_label1, 1);
     layout->addWidget(m_label2, 1);
     layout->addWidget(m_label3, 1);
     setLayout(layout);
+
+    // The row keeps its height without a number, or the keys below would move while one types.
+    for (KCalcNumeralSystemLabel *label : {m_label1, m_label2, m_label3}) {
+        QSizePolicy policy = label->sizePolicy();
+        policy.setRetainSizeWhenHidden(true);
+        label->setSizePolicy(policy);
+    }
 
     updateLabels();
 }
@@ -127,30 +138,28 @@ void KCalcNumeralSystemView::changeSettings()
 void KCalcNumeralSystemView::updateLabels()
 {
     const bool isValidNumber = m_number.has_value();
-    if (isValidNumber) {
-        const quint64 number = m_number.value();
-        switch (m_base) {
-        case NbHex:
-            m_label1->setNumber(number, NbDecimal);
-            m_label2->setNumber(number, NbOctal);
-            m_label3->setNumber(number, NbBinary);
-            break;
-        case NbOctal:
-            m_label1->setNumber(number, NbHex);
-            m_label2->setNumber(number, NbDecimal);
-            m_label3->setNumber(number, NbBinary);
-            break;
-        case NbBinary:
-            m_label1->setNumber(number, NbHex);
-            m_label2->setNumber(number, NbDecimal);
-            m_label3->setNumber(number, NbOctal);
-            break;
-        default: // NbDecimal
-            m_label1->setNumber(number, NbHex);
-            m_label2->setNumber(number, NbOctal);
-            m_label3->setNumber(number, NbBinary);
-            break;
-        }
+    const quint64 number = m_number.value_or(0); // hidden then, but it still gives the row its height
+    switch (m_base) {
+    case NbHex:
+        m_label1->setNumber(number, NbDecimal);
+        m_label2->setNumber(number, NbOctal);
+        m_label3->setNumber(number, NbBinary);
+        break;
+    case NbOctal:
+        m_label1->setNumber(number, NbHex);
+        m_label2->setNumber(number, NbDecimal);
+        m_label3->setNumber(number, NbBinary);
+        break;
+    case NbBinary:
+        m_label1->setNumber(number, NbHex);
+        m_label2->setNumber(number, NbDecimal);
+        m_label3->setNumber(number, NbOctal);
+        break;
+    default: // NbDecimal
+        m_label1->setNumber(number, NbHex);
+        m_label2->setNumber(number, NbOctal);
+        m_label3->setNumber(number, NbBinary);
+        break;
     }
 
     for (KCalcNumeralSystemLabel *label : {m_label1, m_label2, m_label3}) {

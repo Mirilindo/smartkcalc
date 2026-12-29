@@ -9,6 +9,7 @@
 
 #include "kcalc_number_format.h"
 #include "knumber.h"
+#include <QColor>
 #include <QFrame>
 #include <QList>
 
@@ -63,6 +64,15 @@ public:
     QSize sizeHint() const override;
 
     void changeSettings();
+
+    // The display is drawn in two tones: the result on its own surface, everything else around it.
+    struct Colors {
+        QColor base; // behind the result
+        QColor text;
+        QColor surround;
+        QColor muted; // secondary text, on the surround
+    };
+    static Colors colors();
     void updateFromCore(const CalcEngine &core);
 
 public Q_SLOTS:
@@ -78,6 +88,7 @@ Q_SIGNALS:
 protected:
     void mousePressEvent(QMouseEvent *) override;
     void paintEvent(QPaintEvent *p) override;
+    bool event(QEvent *e) override;
     void resizeEvent(QResizeEvent *event) override;
 
 private:
@@ -86,6 +97,7 @@ private:
     void initStyleOption(QStyleOptionFrame *option) const override;
     void setUnformattedText(const QString &string);
     void updateFont();
+    QRect resultRect() const; // what is left to the result above the value in the other bases
 
 private Q_SLOTS:
     void restoreSettings();

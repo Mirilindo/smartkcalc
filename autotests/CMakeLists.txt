@@ -64,7 +64,7 @@ set_source_files_properties(../kcalc.cpp PROPERTIES COMPILE_DEFINITIONS "main=sm
 ecm_add_test(smartkcalc_window_test.cpp ../kcalc.cpp ../kcalc_bitbutton.cpp ../kcalc_bitset.cpp ../kcalc_button.cpp
 ../kcalc_const_button.cpp ../kcalc_const_menu.cpp ../kcalc_core.cpp ../kcalc_core_p.cpp ../kcalc_input_display.cpp
 ../kcalc_number_format.cpp ../kcalc_display_frame.cpp ../kcalc_parser.cpp ../kcalc_token.cpp ../kcalc_display.cpp
-../kcalc_statusbar.cpp ../kcalc_stats.cpp ../kcalc_history.cpp ../kcalc_numeralsystem_view.cpp ../kcalc.qrc
+../kcalc_stats.cpp ../kcalc_history.cpp ../kcalc_numeralsystem_view.cpp ../kcalc.qrc
 ${CMAKE_BINARY_DIR}/kcalc_debug.cpp ${CMAKE_BINARY_DIR}/kcalc_settings.cpp
 TEST_NAME "smartkcalc_window_test"
 LINK_LIBRARIES Qt${QT_MAJOR_VERSION}::Test

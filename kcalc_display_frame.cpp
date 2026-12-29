@@ -38,7 +38,7 @@ void KCalcDisplayFrame::paintEvent(QPaintEvent *)
     painter.setRenderHint(QPainter::Antialiasing);
     painter.setPen(Qt::NoPen);
     painter.setBrush(m_fillColor);
-    painter.drawRoundedRect(rect().adjusted(8, 8, -8, 0), 8, 8);
+    painter.drawRoundedRect(rect().adjusted(8, 6, -8, 0), 8, 8);
 }
 
 #include "moc_kcalc_display_frame.cpp"

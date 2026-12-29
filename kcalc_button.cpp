@@ -135,8 +135,8 @@ void KCalcButton::paintEvent(QPaintEvent *)
     QStyleOptionButton option;
     initStyleOption(&option);
     const bool isDownFlag = isDown() || isChecked();
-    const int xOffset = isDownFlag ? style()->pixelMetric(QStyle::PM_ButtonShiftHorizontal, &option, this) : 0;
-    const int yOffset = isDownFlag ? style()->pixelMetric(QStyle::PM_ButtonShiftVertical, &option, this) : 0;
+    // Centered on the face of the keycap, not on its edge (see paintKeys() in kcalc.cpp).
+    const int yOffset = isDownFlag ? 1 : -1;
 
     // draw bevel
     style()->drawControl(QStyle::CE_PushButtonBevel, &option, &p, this);
@@ -156,7 +156,7 @@ void KCalcButton::paintEvent(QPaintEvent *)
     }
     context.palette.setColor(QPalette::Text, color);
 
-    p.translate((width() / 2 - doc.size().width() / 2) + xOffset, (height() / 2 - doc.size().height() / 2) + yOffset);
+    p.translate((width() / 2 - doc.size().width() / 2), (height() / 2 - doc.size().height() / 2) + yOffset);
     doc.documentLayout()->draw(&p, context);
     p.restore();
 

@@ -11,7 +11,6 @@ class Constants;
 class QButtonGroup;
 class KToggleAction;
 class KCalcConstMenu;
-class KCalcStatusBar;
 
 /*
  * Kcalc consist of a class for the GUI (here), and a few
@@ -147,14 +146,12 @@ private:
     bool isMinimumSize();
     void forceResizeEvent();
     void setLeftPadLayoutActive(bool active);
-    void setBitsetLayoutActive(bool active);
 
     void updateDisplay(UpdateFlags flags);
     void insertNumericToInputDisplay(KCalcToken::TokenCode token);
     void insertFunctionToInputDisplay(KCalcToken::TokenCode token);
     void insertToInputDisplay(KCalcToken::TokenCode token);
     void insertToInputDisplay(const QString &token);
-    KCalcStatusBar *statusBar();
 
     // button sets
     void showMemButtons(bool toggled);
@@ -310,6 +307,7 @@ private:
     Constants *m_constants = nullptr; // this is the dialog for configuring const buttons
 
     QButtonGroup *m_angleChooseGroup = nullptr;
+    QButtonGroup *m_baseChooseGroup = nullptr;
     // num_button_group_: 0-9 = digits, 0xA-0xF = hex-keys
     QButtonGroup *m_numButtonGroup = nullptr;
 

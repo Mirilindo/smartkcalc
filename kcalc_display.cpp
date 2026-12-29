@@ -10,6 +10,7 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QLayout>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QStyle>
@@ -60,14 +61,37 @@ KCalcDisplay::KCalcDisplay(QWidget *parent)
 
 KCalcDisplay::~KCalcDisplay() = default;
 
+KCalcDisplay::Colors KCalcDisplay::colors()
+{
+    // Ink in both schemes: a dark display is what sets the result and the colored keys off. It is
+    // a step deeper under a dark theme, where the window is dark as well.
+    const bool darkWindow = QApplication::palette().color(QPalette::Window).lightnessF() < 0.5;
+    Colors c;
+    if (KCalcSettings::followSystemTheme()) {
+        c.base = darkWindow ? QColor(0x0f, 0x1a, 0x24) : QColor(0x1c, 0x29, 0x35);
+        c.text = QColor(0xee, 0xf4, 0xf8);
+    } else {
+        c.base = KCalcSettings::backColor();
+        c.text = KCalcSettings::foreColor();
+    }
+    const auto blend = [](const QColor &a, const QColor &b, qreal share) {
+        return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * share, //
+                                a.greenF() + (b.greenF() - a.greenF()) * share,
+                                a.blueF() + (b.blueF() - a.blueF()) * share);
+    };
+    c.surround = blend(c.base, c.text, 0.09);
+    c.muted = blend(c.text, c.surround, 0.3);
+    return c;
+}
+
 void KCalcDisplay::changeSettings()
 {
-    KColorScheme schemeView(QPalette::Active, KColorScheme::View);
     m_basePalette = palette();
     m_baseFont = KCalcSettings::displayFont();
 
-    m_basePalette.setColor(QPalette::Text, KCalcSettings::followSystemTheme() ? schemeView.foreground().color() : KCalcSettings::foreColor());
-    m_basePalette.setColor(QPalette::Base, KCalcSettings::followSystemTheme() ? schemeView.background().color() : KCalcSettings::backColor());
+    const Colors display = colors();
+    m_basePalette.setColor(QPalette::Text, display.text);
+    m_basePalette.setColor(QPalette::Base, display.base);
 
     setPrecision(KCalcSettings::precision());
 
@@ -124,9 +148,12 @@ void KCalcDisplay::setTempSettings()
     newFont.setPointSize(newFont.pointSize() - ErrorTextFontpointReduction);
     QFrame::setFont(newFont);
 
-    QPalette tmpPalette = parentWidget()->palette();
-    KColorScheme colorScheme(QPalette::Active, KColorScheme::View);
-    colorScheme.adjustForeground(tmpPalette, KColorScheme::NegativeText);
+    QPalette tmpPalette = m_basePalette;
+    if (m_basePalette.color(QPalette::Base).lightnessF() < 0.5) {
+        tmpPalette.setColor(QPalette::Text, QColor(0xff, 0x8f, 0x86)); // the scheme's red is too dark on ink
+    } else {
+        KColorScheme::adjustForeground(tmpPalette, KColorScheme::NegativeText);
+    }
     setPalette(tmpPalette);
 
     m_usingTempSettings = true;
@@ -367,7 +394,7 @@ void KCalcDisplay::updateFont()
     QFont newFont(baseFont());
     // Calculate ideal font size
     // constants arbitrarily chosen, adjust/increase if scaling issues arise
-    newFont.setPointSizeF(qMax(double(baseFont().pointSize()), qMin(contentsRect().height() / 2.66, contentsRect().width() / 14.55)));
+    newFont.setPointSizeF(qMax(double(baseFont().pointSize()), qMin(resultRect().height() / 2.66, resultRect().width() / 14.55)));
 
     QFrame::setFont(newFont);
 
@@ -463,14 +490,17 @@ void KCalcDisplay::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
 
-    QStyleOptionFrame option;
-    initStyleOption(&option);
-
-    style()->drawPrimitive(QStyle::PE_PanelLineEdit, &option, &painter, this);
+    // Our own surface rather than the style's line edit panel, which put a thin square frame
+    // around the result.
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(palette().color(QPalette::Base));
+    painter.drawRoundedRect(rect(), 6, 6);
+    painter.setPen(palette().color(QPalette::Text));
 
     // draw display text
     const int margin = style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, nullptr);
-    QRect cr = contentsRect();
+    QRect cr = resultRect();
     cr.adjust(margin * 2, 0, -margin * 2, 0); // provide a margin
 
     const int align = QStyle::visualAlignment(layoutDirection(), Qt::AlignRight | Qt::AlignVCenter);
@@ -489,6 +519,25 @@ void KCalcDisplay::paintEvent(QPaintEvent *)
     for (int n = 0; n < NumStatusText; ++n) {
         painter.drawText(5 + n * w, h, m_strStatus[n]);
     }
+}
+
+QRect KCalcDisplay::resultRect() const
+{
+    QRect rect = contentsRect();
+    if (layout() && !layout()->isEmpty()) {
+        rect.setBottom(rect.bottom() - layout()->sizeHint().height());
+    }
+    return rect;
+}
+
+bool KCalcDisplay::event(QEvent *e)
+{
+    const bool handled = QFrame::event(e);
+    if (e->type() == QEvent::LayoutRequest) {
+        updateFont(); // the row under the result came or went
+        update();
+    }
+    return handled;
 }
 
 void KCalcDisplay::resizeEvent(QResizeEvent *event)

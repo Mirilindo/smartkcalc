@@ -80,7 +80,6 @@ target_sources(smartkcalc PRIVATE
    kcalc_parser.cpp
    kcalc_token.cpp
    kcalc_display.cpp
-   kcalc_statusbar.cpp
    kcalc_stats.cpp
    kcalc_history.cpp
    kcalc_numeralsystem_view.cpp
@@ -93,7 +92,6 @@ target_sources(smartkcalc PRIVATE
    kcalc_button.h
    kcalc_stats.h
    kcalc_const_button.h
-   kcalc_statusbar.h
    kcalc_input_display.h
    kcalc_number_format.h
    kcalc_display_frame.h
