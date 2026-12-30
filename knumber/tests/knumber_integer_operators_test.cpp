@@ -82,6 +82,28 @@ void KNumberIntegerOperatorsTest::testKNumberModulus_data()
     QTest::newRow("KNumber(-12) % KNumber(5)") << KNumber(-12) << KNumber(5) << QStringLiteral("3") << KNumber::TypeInteger;
     QTest::newRow("KNumber(12) % KNumber(0)") << KNumber(-12) << KNumber(0) << QStringLiteral("nan") << KNumber::TypeError;
     QTest::newRow("KNumber(-12) % KNumber(0)") << KNumber(-12) << KNumber(0) << QStringLiteral("nan") << KNumber::TypeError;
+
+    // Not only whole numbers. The sign rule is the one above.
+    const auto n = [](const char *s) {
+        return KNumber(QString::fromLatin1(s));
+    };
+    QTest::newRow("11/2 % 2") << n("11/2") << KNumber(2) << QStringLiteral("3/2") << KNumber::TypeFraction;
+    QTest::newRow("-11/2 % 2") << n("-11/2") << KNumber(2) << QStringLiteral("1/2") << KNumber::TypeFraction;
+    QTest::newRow("11/2 % -2") << n("11/2") << KNumber(-2) << QStringLiteral("3/2") << KNumber::TypeFraction;
+    QTest::newRow("-11/2 % -2") << n("-11/2") << KNumber(-2) << QStringLiteral("1/2") << KNumber::TypeFraction;
+    QTest::newRow("7 % 5/2") << KNumber(7) << n("5/2") << QStringLiteral("2") << KNumber::TypeInteger;
+    QTest::newRow("3/10 % 1/10") << n("3/10") << n("1/10") << QStringLiteral("0") << KNumber::TypeInteger;
+    QTest::newRow("3/2 % 0") << n("3/2") << KNumber(0) << QStringLiteral("nan") << KNumber::TypeError;
+    const KNumber root = KNumber(2).sqrt();
+    QTest::newRow("sqrt(2) % 1") << root << KNumber(1) << QStringLiteral("0.414213562373") << KNumber::TypeFloat;
+    QTest::newRow("-sqrt(2) % 1") << -root << KNumber(1) << QStringLiteral("0.585786437627") << KNumber::TypeFloat;
+    QTest::newRow("-sqrt(2) % -1") << -root << KNumber(-1) << QStringLiteral("0.585786437627") << KNumber::TypeFloat;
+    QTest::newRow("5 % sqrt(2)") << KNumber(5) << root << QStringLiteral("0.757359312881") << KNumber::TypeFloat;
+    QTest::newRow("5/2 % sqrt(2)") << n("5/2") << root << QStringLiteral("1.08578643763") << KNumber::TypeFloat;
+    QTest::newRow("sqrt(2) % 1/2") << root << n("1/2") << QStringLiteral("0.414213562373") << KNumber::TypeFloat;
+    // No order among complex numbers, so no remainder: an error rather than a silent 0.
+    QTest::newRow("i % 2") << n("i") << KNumber(2) << QStringLiteral("nan") << KNumber::TypeError;
+    QTest::newRow("5 % i") << KNumber(5) << n("i") << QStringLiteral("nan") << KNumber::TypeError;
 }
 
 void KNumberIntegerOperatorsTest::testKNumberModulus()

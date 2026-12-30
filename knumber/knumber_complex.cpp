@@ -292,13 +292,8 @@ KNumberBase *KNumberComplex::mod(KNumberBase *rhs)
 {
     Q_UNUSED(rhs);
 
-    if (rhs->isZero()) {
-        delete this;
-        return new KNumberError(KNumberError::Undefined);
-    }
-
     delete this;
-    return new KNumberInteger(0);
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberComplex::bitwiseAnd(KNumberBase *rhs)

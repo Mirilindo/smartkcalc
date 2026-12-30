@@ -175,6 +175,8 @@ void KCalcParserCoreTest::testParserCore_data()
 
     QTest::newRow("mod test 1") << QS("15 mod 10") << 10 << QS("5");
     QTest::newRow("mod test 2") << QS("100 mod 101 mod 90 mod 8") << 10 << QS("2");
+    QTest::newRow("mod test 3") << QS("5.5 mod 2") << 10 << QS("1.5");
+    QTest::newRow("mod test 4") << QS("7 mod 2.5") << 10 << QS("2");
     QTest::newRow("div test 1") << QS("15 div 10") << 10 << QS("1");
     QTest::newRow("div test 2") << QS("25 div 10") << 10 << QS("2");
     QTest::newRow("factorial test 1") << QS("5!") << 10 << QS("120");

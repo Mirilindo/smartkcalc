@@ -254,9 +254,39 @@ KNumberBase *KNumberFraction::mod(KNumberBase *rhs)
         return new KNumberError(KNumberError::Undefined);
     }
 
-    // NOTE: we don't support modulus operations with non-integer operands
-    mpq_set_d(m_mpq, 0);
-    return this;
+    if (auto const p = dynamic_cast<KNumberInteger *>(rhs)) {
+        KNumberFraction q(p);
+        return mod(&q);
+    } else if (auto const p = dynamic_cast<KNumberComplex *>(rhs)) {
+        auto f = new KNumberComplex(this);
+        delete this;
+        return f->mod(p);
+    } else if (auto const p = dynamic_cast<KNumberFloat *>(rhs)) {
+        auto f = new KNumberFloat(this);
+        delete this;
+        return f->mod(p);
+    } else if (auto const p = dynamic_cast<KNumberFraction *>(rhs)) {
+        // this - |rhs| * floor(this / |rhs|): exact, and never negative, like mpz_mod() for integers
+        mpq_t divisor;
+        mpq_t multiple;
+        mpq_init(divisor);
+        mpq_init(multiple);
+        mpq_abs(divisor, p->m_mpq);
+        mpq_div(multiple, m_mpq, divisor);
+        mpz_fdiv_q(mpq_numref(multiple), mpq_numref(multiple), mpq_denref(multiple));
+        mpz_set_ui(mpq_denref(multiple), 1);
+        mpq_mul(multiple, multiple, divisor);
+        mpq_sub(m_mpq, m_mpq, multiple);
+        mpq_clear(multiple);
+        mpq_clear(divisor);
+        return this;
+    } else if (auto const p = dynamic_cast<KNumberError *>(rhs)) {
+        delete this;
+        return p->clone();
+    }
+
+    Q_ASSERT(0);
+    return nullptr;
 }
 
 KNumberBase *KNumberFraction::bitwiseAnd(KNumberBase *rhs)

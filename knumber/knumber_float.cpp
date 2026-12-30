@@ -247,15 +247,39 @@ KNumberBase *KNumberFloat::div(KNumberBase *rhs)
 
 KNumberBase *KNumberFloat::mod(KNumberBase *rhs)
 {
-    Q_UNUSED(rhs);
-
     if (rhs->isZero()) {
         delete this;
         return new KNumberError(KNumberError::Undefined);
     }
 
-    delete this;
-    return new KNumberInteger(0);
+    if (auto const p = dynamic_cast<KNumberInteger *>(rhs)) {
+        KNumberFloat f(p);
+        return mod(&f);
+    } else if (auto const p = dynamic_cast<KNumberComplex *>(rhs)) {
+        auto f = new KNumberComplex(this);
+        delete this;
+        return f->mod(p);
+    } else if (auto const p = dynamic_cast<KNumberFloat *>(rhs)) {
+        // mpfr_fmod() takes the sign of the dividend; never negative here, like mpz_mod() for integers
+        mpfr_fmod(m_mpfr, m_mpfr, p->m_mpfr, rounding_mode);
+        if (mpfr_sgn(m_mpfr) < 0) {
+            if (mpfr_sgn(p->m_mpfr) < 0) {
+                mpfr_sub(m_mpfr, m_mpfr, p->m_mpfr, rounding_mode);
+            } else {
+                mpfr_add(m_mpfr, m_mpfr, p->m_mpfr, rounding_mode);
+            }
+        }
+        return this;
+    } else if (auto const p = dynamic_cast<KNumberFraction *>(rhs)) {
+        KNumberFloat f(p);
+        return mod(&f);
+    } else if (auto const p = dynamic_cast<KNumberError *>(rhs)) {
+        delete this;
+        return p->clone();
+    }
+
+    Q_ASSERT(0);
+    return nullptr;
 }
 
 KNumberBase *KNumberFloat::bitwiseAnd(KNumberBase *rhs)
