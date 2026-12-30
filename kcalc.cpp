@@ -2686,7 +2686,35 @@ void inline KCalculator::insertFunctionToInputDisplay(KCalcToken::TokenCode toke
 
 void inline KCalculator::insertToInputDisplay(KCalcToken::TokenCode token)
 {
-    input_display->insertToken(m_parser.tokenToString(token));
+    // After a result or the memory, a key applies to the whole value and not only to the digits
+    // next to it: -3 then x² is (-3)², where -3² would be -(3²).
+    KCalcInputDisplay::Group group = KCalcInputDisplay::Group::Nothing;
+    switch (token) {
+    case KCalcToken::TokenCode::Square:
+    case KCalcToken::TokenCode::Cube:
+    case KCalcToken::TokenCode::Power:
+    case KCalcToken::TokenCode::PowerRoot:
+    case KCalcToken::TokenCode::Reciprocal:
+    case KCalcToken::TokenCode::Factorial:
+    case KCalcToken::TokenCode::Percentage:
+        group = KCalcInputDisplay::Group::Signed;
+        break;
+    case KCalcToken::TokenCode::Modulo:
+    case KCalcToken::TokenCode::IntegerDivision:
+    case KCalcToken::TokenCode::Binomial:
+        group = KCalcInputDisplay::Group::Term;
+        break;
+    case KCalcToken::TokenCode::Multiplication:
+    case KCalcToken::TokenCode::Division:
+    case KCalcToken::TokenCode::OpeningParenthesis: // these three multiply what is before them
+    case KCalcToken::TokenCode::Exp10:
+    case KCalcToken::TokenCode::I:
+        group = KCalcInputDisplay::Group::Complex; // -3×4 is the same either way
+        break;
+    default:
+        break;
+    }
+    input_display->insertToken(m_parser.tokenToString(token), group);
 }
 
 //------------------------------------------------------------------------------
@@ -2696,7 +2724,7 @@ void inline KCalculator::insertToInputDisplay(KCalcToken::TokenCode token)
 
 void inline KCalculator::insertToInputDisplay(const QString &token)
 {
-    input_display->insertToken(token);
+    input_display->insertToken(token, KCalcInputDisplay::Group::Complex); // a constant, multiplied too
 }
 
 //------------------------------------------------------------------------------

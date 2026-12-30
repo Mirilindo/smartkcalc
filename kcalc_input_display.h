@@ -20,7 +20,16 @@ public:
     explicit KCalcInputDisplay(QWidget *parent = nullptr);
     ~KCalcInputDisplay() override;
 
-    void insertToken(const QString &token);
+    // Which value put in the line by insertExactNumber() needs parentheses, for what comes next to
+    // apply to the whole of it.
+    enum class Group {
+        Nothing,
+        Complex, // before × for example: (1+2i)×3, but -3×4
+        Signed, // a negative one too: (-3)²
+        Term, // and the one this term starts with: (-3)×4 mod 5
+    };
+
+    void insertToken(const QString &token, Group group = Group::Nothing);
     void insertTokenNumeric(const QString &token);
     void insertTokenFunction(const QString &token);
     void insertExactNumber(const QString &number, const KNumber &value);
@@ -52,6 +61,9 @@ private Q_SLOTS:
     void regroupDigits();
 
 private:
+    void groupValues(Group group);
+    bool isMultiplied(int end) const;
+
     bool m_overwrite;
     bool m_hardOverwrite;
     bool m_hasResult;
@@ -61,5 +73,11 @@ private:
     QString m_trackedText; // what their positions refer to: the text, without the digit grouping
     QString m_insertedNumber; // only while insertExactNumber() is at work
     KNumber m_insertedValue;
+    struct Value {
+        int start;
+        QString line; // up to the end of the value, which is forgotten if this changes
+        bool isComplex;
+    };
+    QList<Value> m_values;
     QString m_expression; // drawn in place of the text, see showExpression()
 };

@@ -789,6 +789,112 @@ private Q_SLOTS:
         QCOMPARE(shown, expected);
     }
 
+    // A result was put back in the line as it is written: 5-8 = x² = read -3², which is -9. The
+    // values were computed apart. See also https://bugs.kde.org/show_bug.cgi?id=497850.
+    void testResultsAreTakenAsAWhole_data()
+    {
+        QTest::addColumn<QString>("steps"); // as in testResultsKeepTheirValue()
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        const QString thin = QChar(0x2009);
+        const QString minus3 = QS("'5-8' Equal ");
+        QTest::newRow("square") << minus3 + QS("Square") << QS("(-3)²") << QS("9");
+        QTest::newRow("cube") << minus3 + QS("Shift Square") << QS("(-3)³") << QS("-27");
+        QTest::newRow("power") << minus3 + QS("Power 2") << QS("(-3)^2") << QS("9");
+        QTest::newRow("root") << QS("'0-8' Equal Shift Power 3") << QS("(-8)⌄3") << QS("-2");
+        QTest::newRow("reciprocal, squared") << minus3 + QS("Reci Square") << QS("(-3)⁻¹²") << QS("0,111111111111");
+        QTest::newRow("percent") << QS("'0-50' Equal Percent") << QS("(-50)%") << QS("-0,5");
+        QTest::newRow("modulo") << QS("'0-7' Equal Mod 3") << QS("(-7)") + thin + QS("mod") + thin + QS("3") << QS("2");
+        QTest::newRow("integer division") << QS("'0-7' Equal Shift Mod 2") << QS("(-7)") + thin + QS("div") + thin + QS("2") << QS("-3");
+        QTest::newRow("binomial") << minus3 + QS("Shift Reci 2") << QS("(-3)") + thin + QS("nCm") + thin + QS("2") << QS("6");
+        QTest::newRow("factorial") << minus3 + QS("Factorial") << QS("(-3)!") << QS("Math error"); // it has none
+        QTest::newRow("grouped digits") << QS("'0-1234' Equal Square") << QS("(-1 234)²") << QS("1522756");
+        QTest::newRow("exact") << QS("'0-√2' Equal Square") << QS("(-1,41421356237)²") << QS("2");
+        QTest::newRow("sign key") << QS("2 PlusMinus Square") << QS("(-2)²") << QS("4");
+        QTest::newRow("statistics") << QS("'0-3' Dat Mean Square") << QS("(-3)²") << QS("9");
+        // No parentheses where they change nothing.
+        QTest::newRow("positive") << QS("'8-5' Equal Square") << QS("3²") << QS("9");
+        QTest::newRow("plus") << minus3 + QS("Plus 1") << QS("-3+1") << QS("-2");
+        QTest::newRow("minus") << minus3 + QS("Minus 1") << QS("-3-1") << QS("-4");
+        QTest::newRow("times") << minus3 + QS("Multiplication 4") << QS("-3×4") << QS("-12");
+        QTest::newRow("divided by") << minus3 + QS("Division 4") << QS("-3÷4") << QS("-0,75");
+        QTest::newRow("function") << QS("'0-8' Equal Shift Sqrt") << QS("∛(-8)") << QS("-2");
+        // Until it is a modulo: -3×4 mod 5 is -(3×4 mod 5).
+        const QString mod5 = thin + QS("mod") + thin + QS("5");
+        QTest::newRow("times, modulo") << minus3 + QS("Multiplication 4 Mod 5") << QS("(-3)×4") + mod5 << QS("3");
+        QTest::newRow("plus, modulo") << minus3 + QS("Plus 7 Mod 5") << QS("-3+7") + mod5 << QS("-1");
+        QTest::newRow("lengthened, modulo") << QS("'0-31' Equal '4' Multiplication 2 Mod 5") << QS("-314×2") + mod5 << QS("-3");
+        // A complex number is a sum.
+        const QString complex = QS("'1+2×i' Equal ");
+        QTest::newRow("complex, square") << complex + QS("Square") << QS("(1+2i)²") << QS("-3+4i");
+        QTest::newRow("complex, times") << complex + QS("Multiplication 3") << QS("(1+2i)×3") << QS("3+6i");
+        QTest::newRow("complex, divided by") << complex + QS("Division 2") << QS("(1+2i)÷2") << QS("0,5+i");
+        QTest::newRow("complex, times i") << complex + QS("I") << QS("(1+2i)i") << QS("-2+i");
+        QTest::newRow("complex, power of ten") << complex + QS("Shift Log 2") << QS("(1+2i)⏨2") << QS("100+200i");
+        QTest::newRow("complex, parenthesis") << complex + QS("ParenOpen 3 ParenClose") << QS("(1+2i)(3)") << QS("3+6i");
+        QTest::newRow("complex, plus") << complex + QS("Plus 1") << QS("1+2i+1") << QS("2+2i");
+        QTest::newRow("imaginary, square") << QS("'4×i' Equal Square") << QS("(4i)²") << QS("-16");
+        // The memory too, wherever it is recalled.
+        const QString memory = QS("'5-8' MemStore AllClear ");
+        QTest::newRow("memory") << memory + QS("MemRecall Square") << QS("(-3)²") << QS("9");
+        QTest::newRow("memory, after minus") << memory + QS("5 Minus MemRecall Square") << QS("5-(-3)²") << QS("-4");
+        QTest::newRow("memory, plus") << memory + QS("MemRecall Plus 5") << QS("-3+5") << QS("2");
+        QTest::newRow("memory, twice, modulo") << memory + QS("MemRecall Multiplication MemRecall Mod 5") << QS("(-3)×(-3)") + mod5 << QS("4");
+        QTest::newRow("memory, in parentheses") << memory + QS("ParenOpen MemRecall ParenClose Multiplication 4 Mod 5") << QS("(-3)×4") + mod5 << QS("3");
+        const QString complexMemory = QS("'1+2×i' MemStore AllClear ");
+        QTest::newRow("complex memory, last") << complexMemory + QS("2 Multiplication MemRecall") << QS("2×(1+2i)") << QS("2+4i");
+        QTest::newRow("complex memory, twice") << complexMemory + QS("MemRecall Multiplication MemRecall") << QS("(1+2i)×(1+2i)") << QS("-3+4i");
+        QTest::newRow("complex memory, function") << complexMemory + QS("MemRecall Sqrt 4 ParenClose") << QS("(1+2i)√(4)") << QS("2+4i");
+        // What is typed is read as it is written.
+        QTest::newRow("typed") << QS("'-3' Square") << QS("-3²") << QS("-9");
+        QTest::newRow("typed again") << minus3 + QS("AllClear '-3' Square") << QS("-3²") << QS("-9");
+        QTest::newRow("changed") << QS("'0-31' Equal Backspace Square") << QS("-3²") << QS("-9");
+        QTest::newRow("changed back") << QS("'0-31' Equal Backspace '1' Square") << QS("-31²") << QS("-961");
+    }
+
+    void testResultsAreTakenAsAWhole()
+    {
+        QFETCH(const QString, steps);
+        QFETCH(const QString, line);
+        QFETCH(const QString, expected);
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetStatisticMode"));
+        for (const QString &step : steps.split(QLatin1Char(' '))) {
+            if (step.startsWith(QLatin1Char('\''))) {
+                input->insert(step.sliced(1).chopped(1));
+                continue;
+            }
+            auto *const key = m_calc->findChild<QAbstractButton *>(QS("pb") + step);
+            QVERIFY2(key, qPrintable(step));
+            key->click();
+        }
+        QCOMPARE(input->text(), line);
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        QString shown = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        shown.remove(QChar(0x202f));
+        QCOMPARE(shown, expected);
+    }
+
+    // Written with its sign in the other bases as well, see testMemoryIsRecalledInTheCurrentBase().
+    void testNegativeMemoryIsTakenAsAWholeInHex()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click("decButton");
+        input->insert(QS("5-32"));
+        click("pbMemStore");
+        click("pbAllClear");
+        click("hexButton");
+        click("pbMemRecall");
+        click("pbSquare");
+        QCOMPARE(input->text(), QS("(-1B)²"));
+        click("pbEqual");
+        QCOMPARE(input->text(), QS("2D9"));
+    }
+
     // The value in the other bases follows too, but a base that reads the line otherwise does not
     // get a value meant for decimal.
     void testResultsKeepTheirValueInTheOtherBases()

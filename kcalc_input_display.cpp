@@ -98,7 +98,7 @@ void KCalcInputDisplay::reset(bool clearRedoUndo /*=false*/)
 // Name: insertToken
 // Desc:
 //------------------------------------------------------------------------------
-void KCalcInputDisplay::insertToken(const QString &token)
+void KCalcInputDisplay::insertToken(const QString &token, Group group)
 {
     if (m_overwrite || m_hardOverwrite) {
         this->clear();
@@ -106,6 +106,7 @@ void KCalcInputDisplay::insertToken(const QString &token)
         m_hardOverwrite = false;
     }
 
+    groupValues(group);
     this->insert(token);
     m_hasResult = false;
 }
@@ -121,6 +122,58 @@ void KCalcInputDisplay::insertExactNumber(const QString &number, const KNumber &
     m_insertedValue = value;
     insertToken(number);
     m_insertedNumber.clear();
+
+    int start = cursorPosition();
+    for (int left = number.length(); left > 0 && start > 0; --start) {
+        if (text().at(start - 1) != QLatin1Char(' ')) { // digit grouping
+            --left;
+        }
+    }
+    m_values.append({start, text().first(cursorPosition()), value.type() == KNumber::TypeComplex});
+    if (start > 0 && text().at(start - 1) != QLatin1Char('(')) {
+        groupValues(Group::Complex); // for what is before it: 2×(1+2i)
+    }
+}
+
+//------------------------------------------------------------------------------
+// Name: groupValues
+// Desc: puts the values that need them between parentheses, before a key is added, see Group
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::groupValues(Group group)
+{
+    if (group == Group::Nothing || hasSelectedText()) {
+        return;
+    }
+    const QList<Value> values = m_values; // it changes along with the text
+    for (auto value = values.crbegin(); value != values.crend(); ++value) {
+        const int cursor = cursorPosition();
+        const int end = value->line.length();
+        if (cursor < end || !text().startsWith(value->line)) {
+            continue;
+        }
+        const bool isNegative = QStringView(value->line).sliced(value->start).startsWith(QLatin1Char('-'));
+        const bool needed = cursor == end ? value->isComplex || (isNegative && group != Group::Complex) //
+                                          : isNegative && group == Group::Term && isMultiplied(end);
+        if (needed) {
+            setCursorPosition(value->start);
+            insert(QStringLiteral("("));
+            setCursorPosition(end + 1);
+            insert(QStringLiteral(")"));
+            setCursorPosition(cursor + 2);
+        }
+    }
+}
+
+//------------------------------------------------------------------------------
+// Name: isMultiplied
+// Desc: whether what follows a value multiplies or divides it, "×" or nothing at all as in -3(4),
+//       rather than being added to it, closing a parenthesis, or making it a longer number
+//------------------------------------------------------------------------------
+bool KCalcInputDisplay::isMultiplied(int end) const
+{
+    const QChar next = text().at(end);
+    const bool isDigit = next.isDigit() || (m_numberBase == 16 && next >= QLatin1Char('A') && next <= QLatin1Char('F'));
+    return !isDigit && !next.isSpace() && !QStringLiteral("+-.,eE)").contains(next);
 }
 
 //------------------------------------------------------------------------------
@@ -139,6 +192,10 @@ QList<KCalcExactNumber> KCalcInputDisplay::exactNumbers() const
 //------------------------------------------------------------------------------
 void KCalcInputDisplay::trackExactNumbers()
 {
+    m_values.removeIf([line = text()](const Value &value) {
+        return !line.startsWith(value.line);
+    });
+
     QList<int> rawToText;
     const QString raw = KCalcNumberFormatter::stripGrouping(text(), &rawToText);
 
@@ -219,6 +276,7 @@ void KCalcInputDisplay::insertTokenFunction(const QString &token)
         this->end(false);
         this->insert(QStringLiteral(")"));
     } else {
+        groupValues(Group::Complex);
         this->insert(token);
         this->insert(QStringLiteral("("));
     }
