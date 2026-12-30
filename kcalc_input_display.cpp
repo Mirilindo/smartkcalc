@@ -7,7 +7,9 @@
 
 #include "kcalc_number_format.h"
 
+#include <QPainter>
 #include <QSignalBlocker>
+#include <QStyleOptionFrame>
 
 //------------------------------------------------------------------------------
 // Name: KCalcInputDisplay
@@ -25,6 +27,46 @@ KCalcInputDisplay::KCalcInputDisplay(QWidget *parent)
     // slot connected to textChanged() later (e.g. KCalculator::slotInputChanged), and
     // so it also covers keyboard typing, not just button clicks.
     connect(this, &QLineEdit::textChanged, this, &KCalcInputDisplay::regroupDigits);
+    connect(this, &QLineEdit::textChanged, this, [this]() {
+        showExpression(QString());
+    });
+}
+
+//------------------------------------------------------------------------------
+// Name: showExpression
+// Desc: after =, the text of the line is the result, ready for what comes next. This draws
+//       the calculation it comes from instead, until the text changes or gets the focus:
+//       only the looks differ, every key still finds the result in text().
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::showExpression(const QString &expression)
+{
+    m_expression = expression;
+    update();
+}
+
+QString KCalcInputDisplay::shownExpression() const
+{
+    return m_expression;
+}
+
+//------------------------------------------------------------------------------
+// Name: paintEvent
+// Desc: see showExpression()
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::paintEvent(QPaintEvent *e)
+{
+    if (m_expression.isEmpty()) {
+        QLineEdit::paintEvent(e);
+        return;
+    }
+
+    QPainter p(this);
+    QStyleOptionFrame option;
+    initStyleOption(&option);
+    style()->drawPrimitive(QStyle::PE_PanelLineEdit, &option, &p, this);
+    const QRect area = style()->subElementRect(QStyle::SE_LineEditContents, &option, this).marginsRemoved(textMargins()).adjusted(2, 1, -2, -1);
+    p.setPen(palette().color(QPalette::Text));
+    p.drawText(area, Qt::AlignRight | Qt::AlignVCenter | Qt::TextSingleLine, fontMetrics().elidedText(m_expression, Qt::ElideLeft, area.width()));
 }
 
 //------------------------------------------------------------------------------
@@ -225,6 +267,7 @@ void KCalcInputDisplay::redoCalculation()
 void KCalcInputDisplay::focusInEvent(QFocusEvent *e)
 {
     QLineEdit::focusInEvent(e);
+    showExpression(QString()); // about to be edited: show what is really there
     slotClearOverwrite();
     clearHasResult();
 }

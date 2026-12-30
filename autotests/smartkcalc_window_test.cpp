@@ -11,6 +11,7 @@
 */
 
 #include "../kcalc.h"
+#include "../kcalc_input_display.h"
 #include "../kcalc_settings.h"
 
 #include <KAboutData>
@@ -527,6 +528,91 @@ private Q_SLOTS:
         if (stored.toInt() != 0 || stored.contains(QLatin1Char(','))) { // else the expression, not its value
             QCOMPARE(input->text(), QString(stored).replace(QS("0-"), QS("-")));
         }
+    }
+
+    // The result used to move to the input line and leave the display empty
+    // (https://bugs.kde.org/show_bug.cgi?id=523440). Now it stays, and the line shows the
+    // calculation, but every key must go on as if the line held the result: it does.
+    void testResultStaysAfterEqual()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        const auto calculate = [&]() {
+            for (const char *const name : {"pbAllClear", "pb1", "pb2", "pbPlus", "pb3", "pb0", "pbEqual"}) {
+                click(name);
+            }
+            QCOMPARE(input->shownExpression(), QS("12+30 ="));
+            QCOMPARE(result->text(), QS("42"));
+            QCOMPARE(input->text(), QS("42")); // what the next key finds
+        };
+        calculate();
+
+        QApplication::clipboard()->clear();
+        QTest::keyClick(m_calc->windowHandle(), Qt::Key_C, Qt::ControlModifier);
+        QTRY_COMPARE(QApplication::clipboard()->text(), QS("42"));
+
+        click("pbEqual"); // nothing more to do
+        QCOMPARE(input->shownExpression(), QS("12+30 ="));
+        click("pbShift"); // not a key that calculates
+        QCOMPARE(input->shownExpression(), QS("12+30 ="));
+        click("pbShift");
+
+        const struct {
+            const char *key;
+            QString line, result;
+        } next[] = {
+            {"pb7", QS("7"), QString()},
+            {"pbMultiplication", QS("42×"), QString()},
+            {"pbSquare", QS("42²"), QS("1764")},
+            {"pbPlusMinus", QS("-42"), QString()},
+            {"pbBackspace", QS("4"), QString()},
+            {"pbClear", QString(), QString()},
+            {"pbMemStore", QS("M =42"), QString()},
+        };
+        for (const auto &n : next) {
+            calculate();
+            click(n.key);
+            QVERIFY(input->shownExpression().isEmpty());
+            QCOMPARE(input->text(), n.line);
+            QString shown = result->text();
+            QCOMPARE(shown.remove(QChar(0x202F)), n.result); // digit grouping
+        }
+
+        calculate();
+        input->setFocus(); // about to be edited
+        QVERIFY(input->shownExpression().isEmpty());
+        QCOMPARE(input->text(), QS("42"));
+        QTest::keyClick(m_calc->windowHandle(), Qt::Key_1);
+        QCOMPARE(input->text(), QS("421"));
+        QVERIFY(result->text().isEmpty());
+
+        // Drawn, not only known: the line differs from the one that just holds the result.
+        calculate();
+        const QImage expression = input->grab().toImage();
+        input->showExpression(QString());
+        QVERIFY(input->grab().toImage() != expression);
+
+        click("pbAllClear"); // an error stays an error
+        input->insert(QS("1÷0"));
+        click("pbEqual");
+        QVERIFY(input->shownExpression().isEmpty());
+        click("pbAllClear"); // and nothing gives nothing
+        click("pbEqual");
+        QVERIFY(input->shownExpression().isEmpty());
+
+        // Even when the result, on 64 bits, is more than the line can read back.
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click("octButton");
+        click("pbAllClear");
+        input->insert(QS("5-7"));
+        const QString before = result->text();
+        QVERIFY(!before.isEmpty());
+        click("pbEqual");
+        QCOMPARE(input->shownExpression(), QS("5-7 ="));
+        QCOMPARE(result->text(), before);
     }
 
     void testClickingTheResultCopiesIt()

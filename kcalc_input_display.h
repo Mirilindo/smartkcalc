@@ -21,6 +21,8 @@ public:
     void insertTokenNumeric(const QString &token);
     void insertTokenFunction(const QString &token);
     void setNumberBase(int base);
+    void showExpression(const QString &expression);
+    QString shownExpression() const;
 
 public Q_SLOTS:
     void reset(bool clearRedoUndo = false);
@@ -38,6 +40,7 @@ Q_SIGNALS:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void focusInEvent(QFocusEvent *e) override;
+    void paintEvent(QPaintEvent *e) override;
 
 private Q_SLOTS:
     void regroupDigits();
@@ -48,4 +51,5 @@ private:
     bool m_hasResult;
     int m_numberBase = 10;
     bool m_reformatting = false;
+    QString m_expression; // drawn in place of the text, see showExpression()
 };

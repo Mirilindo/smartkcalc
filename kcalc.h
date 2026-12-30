@@ -45,6 +45,8 @@ class KCalcConstMenu;
 #include "ui_general.h"
 #include "ui_kcalc.h"
 
+#include <optional>
+
 #include <QQueue>
 #include <kxmlguiwindow.h>
 
@@ -152,6 +154,7 @@ private:
     void insertFunctionToInputDisplay(KCalcToken::TokenCode token);
     void insertToInputDisplay(KCalcToken::TokenCode token);
     void insertToInputDisplay(const QString &token);
+    std::optional<KNumber> chainResult();
 
     // button sets
     void showMemButtons(bool toggled);
@@ -333,6 +336,7 @@ private:
     QList<QAbstractButton *> m_operationButtonList;
 
     QFont m_baseFont;
+    bool m_resultShown = false; // after =, see slotEqualclicked()
     bool m_isStillInLaunch = true; // necessary for startup at minimum size
 
     CalcEngine m_core;

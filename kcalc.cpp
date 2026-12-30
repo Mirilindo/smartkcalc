@@ -1297,7 +1297,7 @@ void KCalculator::slotPlusMinusclicked()
     this->insertToInputDisplay(KCalcToken::TokenCode::OpeningParenthesis);
     this->input_display->end(false);
     this->insertToInputDisplay(KCalcToken::TokenCode::ClosingParenthesis);
-    this->slotEqualclicked();
+    this->chainResult();
 }
 
 //------------------------------------------------------------------------------
@@ -1655,6 +1655,26 @@ void KCalculator::updateResultDisplay()
 //------------------------------------------------------------------------------
 void KCalculator::slotEqualclicked()
 {
+    if (m_resultShown) {
+        return; // already done
+    }
+
+    const QString expression = input_display->text();
+    const std::optional<KNumber> result = chainResult();
+    if (result && !expression.isEmpty()) {
+        // Everything is as after a plain chainResult(), but for what is on screen.
+        calc_display->setAmount(*result);
+        input_display->showExpression(expression + QStringLiteral(" ="));
+        m_resultShown = true;
+    }
+}
+
+//------------------------------------------------------------------------------
+// Name: chainResult
+// Desc: ends the calculation: its result becomes the text of the input line
+//------------------------------------------------------------------------------
+std::optional<KNumber> KCalculator::chainResult()
+{
     this->commitInput();
 
     if (m_parsingFailure) {
@@ -1663,11 +1683,14 @@ void KCalculator::slotEqualclicked()
         handleCalculationError();
     } else {
         commitResult();
+        const KNumber amount = calc_display->getAmount();
         QString result = calc_display->getAmountQString(false);
         this->input_display->clear();
         this->input_display->insert(result);
         this->input_display->setHasResult();
+        return amount;
     }
+    return std::nullopt;
 }
 
 //------------------------------------------------------------------------------
@@ -1676,6 +1699,11 @@ void KCalculator::slotEqualclicked()
 //------------------------------------------------------------------------------
 void KCalculator::slotInputChanged()
 {
+    if (m_resultShown) { // it stayed after =, until now
+        m_resultShown = false;
+        updateDisplay(UpdateClear);
+    }
+
     this->commitInput();
 
     if (m_parsingFailure) {
