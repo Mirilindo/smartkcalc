@@ -396,7 +396,6 @@ void KCalcDisplay::updateFont()
 
     // An error message is longer than most results. Decided here, for every new size of the font.
     if (m_usingTempSettings) {
-        newFont.setWeight(QFont::Weight::ExtraLight);
         newFont.setPointSize(newFont.pointSize() - ErrorTextFontpointReduction);
     }
 

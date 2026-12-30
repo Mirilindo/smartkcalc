@@ -1214,14 +1214,15 @@ private Q_SLOTS:
                 m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
                 QTest::qWait(20);
                 QCOMPARE(result->text(), QS("Malformed expression"));
-                QCOMPARE(result->font().weight(), QFont::ExtraLight);
+                const QFont error = result->font();
                 QVERIFY2(result->fontMetrics().horizontalAdvance(result->text()) <= result->contentsRect().width(), mode);
 
                 m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
                 input->insert(QS("5+3"));
                 QTest::qWait(20);
                 QCOMPARE(result->text(), QS("8"));
-                QVERIFY(result->font().weight() != QFont::ExtraLight);
+                QCOMPARE(error.weight(), result->font().weight()); // as bold as a result
+                QVERIFY(error.pointSizeF() < result->font().pointSizeF());
             }
         }
     }
