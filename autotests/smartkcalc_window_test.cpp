@@ -273,6 +273,169 @@ private Q_SLOTS:
         QCOMPARE(close->styleSheet(), idle);
     }
 
+    // Shift used to go off whenever the display was refreshed, and these keys start by emptying
+    // the input line: they showed the sum and gave the count if something was on the line.
+    void testShiftedStatisticsKeys()
+    {
+        const auto key = [this](const char *name) {
+            return m_calc->findChild<QAbstractButton *>(QLatin1String(name));
+        };
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetStatisticMode"));
+        for (const char *const digit : {"pb2", "pb4"}) {
+            key(digit)->click();
+            key("pbDat")->click();
+        }
+
+        const struct {
+            const char *name;
+            QString normal, shifted;
+        } keys[] = {
+            {"pbNData", QS("2"), QS("6")}, // count, sum
+            {"pbMean", QS("3"), QS("20")}, // mean, sum of squares
+            {"pbSd", QS("1"), QS("1,41421356237")}, // over N, over N-1
+        };
+        for (const auto &k : keys) {
+            for (const bool emptyLine : {false, true}) {
+                for (const bool shift : {true, false}) {
+                    key("pbAllClear")->click();
+                    if (!emptyLine) {
+                        key("pb7")->click();
+                    }
+                    QCOMPARE(input->text().isEmpty(), emptyLine);
+                    if (shift) {
+                        key("pbShift")->click();
+                    }
+                    key(k.name)->click();
+                    QCOMPARE(display->text(), shift ? k.shifted : k.normal);
+                    QVERIFY(!key("pbShift")->isChecked());
+                }
+            }
+        }
+    }
+
+    // The same cause, the other way round: nothing refreshed the display while the expression
+    // was incomplete, so Shift stayed on and changed the next key too.
+    void testShiftLeavesTheNextKeyAlone_data()
+    {
+        QTest::addColumn<QStringList>("keys");
+        QTest::addColumn<QString>("result");
+        QTest::newRow("10^x") << QStringList{QS("Shift"), QS("Log"), QS("Sqrt"), QS("9")} << QS("1000");
+        QTest::newRow("root") << QStringList{QS("2"), QS("7"), QS("Shift"), QS("Power"), QS("Sqrt"), QS("9")} << QS("3");
+        QTest::newRow("div") << QStringList{QS("1"), QS("7"), QS("Shift"), QS("Mod"), QS("Sqrt"), QS("9")} << QS("5");
+        QTest::newRow("nCm") << QStringList{QS("5"), QS("Shift"), QS("Reci"), QS("Sqrt"), QS("4")} << QS("10");
+    }
+
+    void testShiftLeavesTheNextKeyAlone()
+    {
+        QFETCH(const QStringList, keys);
+        QFETCH(const QString, result);
+        for (const QString &name : keys + QStringList{QS("ParenClose"), QS("Equal")}) {
+            m_calc->findChild<QAbstractButton *>(QS("pb") + name)->click();
+        }
+        QString shown = m_calc->findChild<QLineEdit *>(QS("input_display"))->text(); // = moves the result there
+        QCOMPARE(shown.remove(QRegularExpression(QS("\\s"))), result);
+    }
+
+    // Whatever the key, in every mode: it is the key that used Shift that switches it off.
+    void testEveryKeySwitchesShiftOff()
+    {
+        auto *const shift = m_calc->findChild<QAbstractButton *>(QS("pbShift"));
+        for (const char *const mode : {"slotSetScienceMode", "slotSetStatisticMode", "slotSetNumeralMode"}) {
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+            int checked = 0;
+            for (auto *const button : m_calc->findChildren<KCalcButton *>()) {
+                if (button == shift || button->objectName() == QS("pbHyp") || !button->isVisible()) {
+                    continue;
+                }
+                for (const char *const name : {"pb1", "pbMemStore", "pbAllClear", "pb1"}) { // MR and MC need a memory
+                    m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+                }
+                if (!button->isEnabled()) {
+                    continue; // a digit of another base
+                }
+                shift->click();
+                QVERIFY(shift->isChecked());
+                button->click();
+                QVERIFY2(!shift->isChecked(), qPrintable(button->objectName()));
+                ++checked;
+            }
+            QVERIFY(checked > 30);
+        }
+
+        // Hyp goes with Shift: together they turn sin into asinh.
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        auto *const hyp = m_calc->findChild<QAbstractButton *>(QS("pbHyp"));
+        shift->click();
+        hyp->click();
+        QVERIFY(shift->isChecked() && hyp->isChecked());
+        m_calc->findChild<QAbstractButton *>(QS("pbSin"))->click();
+        QVERIFY(!shift->isChecked());
+        QCOMPARE(m_calc->findChild<QLineEdit *>(QS("input_display"))->text(), QS("asinh("));
+    }
+
+    void testTypingSwitchesShiftOff()
+    {
+        auto *const shift = m_calc->findChild<QAbstractButton *>(QS("pbShift"));
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+
+        // Through the shortcut of a key. S stands for sin, so asin here.
+        shift->click();
+        QTest::keyClick(m_calc->windowHandle(), Qt::Key_S);
+        QTRY_VERIFY(!shift->isChecked());
+        QCOMPARE(input->text(), QS("asin("));
+
+        // Backspace held with Shift is not the shortcut of a key: keyPressEvent() handles it.
+        shift->click();
+        QTest::keyClick(m_calc->windowHandle(), Qt::Key_Backspace, Qt::ShiftModifier);
+        QVERIFY(input->text() != QS("asin(") && !shift->isChecked());
+
+        // Straight into the input line, when it has the focus: no key is clicked then.
+        m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
+        input->setFocus();
+        shift->click();
+        QTest::keyClick(m_calc->windowHandle(), Qt::Key_Left);
+        QVERIFY(shift->isChecked()); // moving the cursor types nothing
+        QTest::keyClick(m_calc->windowHandle(), Qt::Key_7);
+        QCOMPARE(input->text(), QS("7"));
+        QVERIFY(!shift->isChecked());
+    }
+
+    void testShiftStoresAConstant()
+    {
+        const auto key = [this](const char *name) {
+            return m_calc->findChild<QAbstractButton *>(QLatin1String(name));
+        };
+        const auto restore = qScopeGuard([]() {
+            KCalcSettings::setValueConstant(0, QS("0"));
+        });
+        for (const char *const name : {"pb4", "pbPlus", "pb2"}) {
+            key(name)->click();
+        }
+        key("pbShift")->click();
+        key("pbC1")->click();
+        QCOMPARE(KCalcSettings::valueConstant(0), QS("6"));
+        key("pbAllClear")->click();
+        key("pbC1")->click();
+        QCOMPARE(m_calc->findChild<QLineEdit *>(QS("input_display"))->text(), QS("6"));
+    }
+
+    // Simple mode hides Shift: it must not come back pressed but without effect.
+    void testShiftIsOffAfterSimpleMode()
+    {
+        auto *const shift = m_calc->findChild<QAbstractButton *>(QS("pbShift"));
+        const QString root = label(QS("pbSqrt"));
+        shift->click();
+        QVERIFY(label(QS("pbSqrt")) != root);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetSimpleMode"));
+        QCOMPARE(label(QS("pbSqrt")), root);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QVERIFY(!shift->isChecked());
+        shift->click();
+        QVERIFY(label(QS("pbSin")) != QS("sin"));
+    }
+
     void testMemoryKeysFollowTheMemory()
     {
         const auto key = [this](const char *name) {

@@ -275,6 +275,16 @@ KCalculator::KCalculator(QWidget *parent)
     setupDisplay();
     setupKeys();
 
+    // Shift is for one key: that key switches it off, once its own slot (connected first) has
+    // run. Not the display: it is refreshed while a key is still at work, or not at all.
+    const auto keys = findChildren<KCalcButton *>();
+    for (const KCalcButton *const key : keys) {
+        if (key != pbShift && key != pbHyp) { // Shift and Hyp go together
+            connect(key, &KCalcButton::clicked, this, &KCalculator::switchShiftOff);
+        }
+    }
+    connect(input_display, &KCalcInputDisplay::typed, this, &KCalculator::switchShiftOff);
+
     toolBar()->hide(); // hide by default
 
     hexButton->setText(i18nc("Hexadecimal numeral system", "Hex"));
@@ -1063,6 +1073,7 @@ void KCalculator::keyPressEvent(QKeyEvent *e)
         switch (e->key()) {
         case Qt::Key_Backspace:
             slotBackspaceclicked();
+            switchShiftOff();
             break;
         }
     }
@@ -1152,6 +1163,15 @@ void KCalculator::slotShifttoggled(bool flag)
     } else {
         shift_label->setText(QStringLiteral(""));
     }
+}
+
+//------------------------------------------------------------------------------
+// Name: switchShiftOff
+// Desc: back to the normal functions, slotShifttoggled() does the rest
+//------------------------------------------------------------------------------
+void KCalculator::switchShiftOff()
+{
+    pbShift->setChecked(false);
 }
 
 //------------------------------------------------------------------------------
@@ -2050,9 +2070,7 @@ void KCalculator::slotSetSimpleMode()
     showStatButtons(false);
     showLogicButtons(false);
 
-    if (m_shiftMode) {
-        slotShifttoggled(false);
-    }
+    switchShiftOff();
     // hide some individual buttons, which are not in one of the above groups
     pbShift->hide();
     pbMod->hide();
@@ -2570,8 +2588,6 @@ void KCalculator::updateDisplay(UpdateFlags flags)
     } else {
         calc_display->update();
     }
-
-    pbShift->setChecked(false);
 }
 
 //------------------------------------------------------------------------------

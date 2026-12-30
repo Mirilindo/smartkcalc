@@ -183,6 +183,7 @@ protected Q_SLOTS:
     void slotNumberclicked(QAbstractButton *button);
     void slotEEclicked();
     void slotShifttoggled(bool myboolean);
+    void switchShiftOff();
     void slotMemRecallclicked();
     void slotMemStoreclicked();
     void slotSinclicked();

@@ -183,7 +183,11 @@ void KCalcInputDisplay::keyPressEvent(QKeyEvent *event)
     } else if (event->matches(QKeySequence::Redo)) {
         redoCalculation();
     } else {
+        const QString before = text();
         QLineEdit::keyPressEvent(event);
+        if (text() != before) {
+            Q_EMIT typed();
+        }
     }
 }
 

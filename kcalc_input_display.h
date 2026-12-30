@@ -33,6 +33,7 @@ public Q_SLOTS:
     void redoCalculation();
 
 Q_SIGNALS:
+    void typed(); // straight into the line, not through a key of the calculator
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
