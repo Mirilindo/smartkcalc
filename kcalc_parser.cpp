@@ -495,9 +495,11 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
 
 //------------------------------------------------------------------------------
 // Name: stringToTokenQueue
-// Desc: parses string into the token Queue
+// Desc: parses string into the token Queue. A number found exactly where exactNumbers has one
+//       takes its value from there; with a digit more or less, it is just what is written.
 //------------------------------------------------------------------------------
-KCalcParser::ParsingResult KCalcParser::stringToTokenQueue(const QString &buffer, int base, QQueue<KCalcToken> &tokenQueue, int &errorIndex)
+KCalcParser::ParsingResult
+KCalcParser::stringToTokenQueue(const QString &buffer, int base, QQueue<KCalcToken> &tokenQueue, int &errorIndex, const QList<KCalcExactNumber> &exactNumbers)
 {
     tokenQueue.clear();
     m_inputHasConstants = false;
@@ -518,6 +520,7 @@ KCalcParser::ParsingResult KCalcParser::stringToTokenQueue(const QString &buffer
         tokenCode = KCalcToken::TokenCode::InvalidToken;
         KNumber operand;
 
+        const int tokenStart = bufferIndex;
         tokenCode = stringToToken(buffer, bufferIndex, base);
 
         if (tokenCode == KCalcToken::TokenCode::InvalidToken) {
@@ -535,6 +538,11 @@ KCalcParser::ParsingResult KCalcParser::stringToTokenQueue(const QString &buffer
             m_tokenKNumber.replace(commaStr, KNumber::decimalSeparator());
             m_tokenKNumber.replace(pointStr, KNumber::decimalSeparator());
             operand = KNumber(m_tokenKNumber);
+            for (const KCalcExactNumber &number : exactNumbers) {
+                if (number.start == tokenStart && number.end == bufferIndex) {
+                    operand = number.value;
+                }
+            }
 
             tokenQueue.enqueue(KCalcToken(operand, bufferIndex));
         } else {

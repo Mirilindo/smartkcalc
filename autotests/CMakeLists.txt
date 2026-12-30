@@ -36,6 +36,7 @@ KF6::ConfigCore
 KF6::ConfigGui
 KF6::ColorScheme
 KF6::I18n
+knumber
 )
 add_dependencies(smartkcalc_fork_test smartkcalc)
 

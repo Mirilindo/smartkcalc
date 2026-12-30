@@ -717,6 +717,127 @@ private Q_SLOTS:
         QCOMPARE(result->text(), before);
     }
 
+    // After =, or from the memory, the next key only found the digits on display: 1÷3 = ×3 = gave
+    // 0,999999999999 (https://bugs.kde.org/show_bug.cgi?id=529453). The values were computed apart.
+    void testResultsKeepTheirValue_data()
+    {
+        QTest::addColumn<QString>("steps"); // keys, or text typed in the line between quotes
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::addColumn<int>("digits"); // shown in the end, 12 until then
+        QTest::newRow("third") << QS("1 Division 3 Equal Multiplication 3") << QS("0,333333333333×3") << QS("1") << 12;
+        QTest::newRow("root") << QS("'√2' Equal Square") << QS("1,41421356237²") << QS("2") << 12;
+        QTest::newRow("large") << QS("'123456789×123456789' Equal '-15241578750190520'") << QString() << QS("1") << 12;
+        QTest::newRow("grouped") << QS("'10000÷3' Equal Multiplication 3") << QS("3 333,33333333×3") << QS("10000") << 12;
+        QTest::newRow("negative") << QS("'0-1÷3' Equal Multiplication 3") << QS("-0,333333333333×3") << QS("-1") << 12;
+        QTest::newRow("sign") << QS("1 Division 3 PlusMinus Multiplication 3") << QS("-0,333333333333×3") << QS("-1") << 12;
+        QTest::newRow("sign twice") << QS("1 Division 3 PlusMinus PlusMinus Multiplication 3") << QS("0,333333333333×3") << QS("1") << 12;
+        QTest::newRow("function") << QS("'1+1÷3000000000' Equal Ln") << QS("ln(1,00000000033)") << QS("3,33333333278e-10") << 12;
+        QTest::newRow("chained") << QS("1 Division 3 Equal Division 3 Equal Multiplication 9") << QS("0,111111111111×9") << QS("1") << 12;
+        QTest::newRow("complex") << QS("'√2+√3×i' Equal '-√2-√3×i'") << QS("1,41421356237+1,73205080757i-√2-√3×i") << QS("0") << 12;
+        QTest::newRow("statistics") << QS("1 Dat 1 Dat 2 Dat Mean Multiplication 3") << QS("1,33333333333×3") << QS("4") << 12;
+        QTest::newRow("memory") << QS("1 Division 3 MemStore AllClear MemRecall Multiplication 3") << QS("0,333333333333×3") << QS("1") << 12;
+        QTest::newRow("memory, after =") << QS("1 Division 3 Equal MemStore 3 Multiplication MemRecall") << QS("3×0,333333333333") << QS("1") << 12;
+        QTest::newRow("memory, twice") << QS("'√2' MemStore AllClear MemRecall Multiplication MemRecall") << QS("1,41421356237×1,41421356237") << QS("2") << 12;
+        QTest::newRow("two values") << QS("'√2' MemStore AllClear '√3' Equal Multiplication MemRecall Minus '√6'") << QS("1,73205080757×1,41421356237-√6")
+                                    << QS("0") << 12;
+        // Changed by hand, it is what the line says and nothing else.
+        QTest::newRow("shortened") << QS("1 Division 3 Equal Backspace Multiplication 3") << QS("0,33333333333×3") << QS("0,99999999999") << 12;
+        QTest::newRow("last digit") << QS("1 Division 3 Equal Backspace '4' Multiplication 3") << QS("0,333333333334×3") << QS("1,000000000002") << 20;
+        QTest::newRow("lengthened") << QS("1 Division 3 Equal '3' Multiplication 3") << QS("0,3333333333333×3") << QS("0,9999999999999") << 20;
+        QTest::newRow("exponent") << QS("1 Division 3 Equal 'e2' Multiplication 3") << QS("0,333333333333e2×3") << QS("99,9999999999") << 12;
+        QTest::newRow("typed again") << QS("1 Division 3 Equal AllClear '0,333333333333' Multiplication 3") << QS("0,333333333333×3") << QS("0,999999999999")
+                                     << 12;
+        QTest::newRow("typed before") << QS("1 Division 3 Equal Home '3×' End") << QS("3×0,333333333333") << QS("1") << 12;
+        QTest::newRow("digit before") << QS("1 Division 3 Equal Home '1' End Multiplication 3") << QS("10,333333333333×3") << QS("30,999999999999") << 20;
+    }
+
+    void testResultsKeepTheirValue()
+    {
+        QFETCH(const QString, steps);
+        QFETCH(const QString, line);
+        QFETCH(const QString, expected);
+        QFETCH(const int, digits);
+        const auto before = KCalcSettings::precision();
+        const auto restore = qScopeGuard([this, before] {
+            KCalcSettings::setPrecision(before);
+            QMetaObject::invokeMethod(m_calc.get(), "updateSettings");
+        });
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetStatisticMode")); // has every key used here
+        for (const QString &step : steps.split(QLatin1Char(' '))) {
+            if (step.startsWith(QLatin1Char('\''))) {
+                input->insert(step.sliced(1).chopped(1));
+            } else if (step == QS("Home")) {
+                input->home(false);
+            } else if (step == QS("End")) {
+                input->end(false);
+            } else {
+                auto *const key = m_calc->findChild<QAbstractButton *>(QS("pb") + step);
+                QVERIFY2(key, qPrintable(step));
+                key->click();
+            }
+        }
+        if (!line.isEmpty()) {
+            QCOMPARE(input->text(), line);
+        }
+        KCalcSettings::setPrecision(digits);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "updateSettings"));
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        QString shown = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        shown.remove(QChar(0x202f)); // the grouping, tested elsewhere
+        QCOMPARE(shown, expected);
+    }
+
+    // The value in the other bases follows too, but a base that reads the line otherwise does not
+    // get a value meant for decimal.
+    void testResultsKeepTheirValueInTheOtherBases()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click("decButton");
+        input->insert(QS("94435851303836+103"));
+        click("pbEqual");
+        QCOMPARE(input->text(), QS("9,44358513039e+13"));
+        const auto shownInHex = [this]() {
+            const auto labels = m_calc->findChild<QWidget *>(QS("numeralSystemView"))->findChildren<QLabel *>();
+            return std::any_of(labels.cbegin(), labels.cend(), [](const QLabel *label) {
+                return label->accessibleName() == QS("55 E3 8F 5E FC 03"); // text() may be shortened
+            });
+        };
+        QVERIFY(shownInHex());
+        click("pbMinus");
+        click("pbBackspace"); // the line is read again: this gave 55 E3 8F 5E FB DC
+        QVERIFY(shownInHex());
+        click("pbMinus");
+        input->insert(QS("94435851303900"));
+        click("pbEqual");
+        QCOMPARE(result->text(), QS("39"));
+
+        click("pbAllClear");
+        input->insert(QS("40+2"));
+        click("pbEqual");
+        click("hexButton");
+        click("pbPlus");
+        click("pb1");
+        click("pbEqual");
+        QCOMPARE(input->text(), QS("43")); // 42 is read in the new base, as before
+
+        click("pbAllClear");
+        input->insert(QS("A+6"));
+        click("pbEqual");
+        QCOMPARE(input->text(), QS("10"));
+        click("decButton");
+        click("pbMultiplication");
+        click("pb2");
+        click("pbEqual");
+        QCOMPARE(input->text(), QS("20")); // the same, the other way round
+    }
+
     void testClickingTheResultCopiesIt()
     {
         // In a locale whose separator is not the one Science mode groups with.

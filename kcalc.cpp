@@ -1224,7 +1224,7 @@ void KCalculator::slotMemRecallclicked()
         }
     }
 
-    input_display->insertToken(recalled);
+    input_display->insertExactNumber(recalled, m_memoryNum);
 }
 
 //------------------------------------------------------------------------------
@@ -1706,13 +1706,15 @@ std::optional<KNumber> KCalculator::chainResult()
 
 //------------------------------------------------------------------------------
 // Name: continueFromResult
-// Desc: what is on display becomes the text of the input line, for the next key to go on from
+// Desc: what is on display becomes the text of the input line, for the next key to go on from.
+//       The line also gets the value itself, which has more digits than its text.
 //------------------------------------------------------------------------------
 void KCalculator::continueFromResult()
 {
     const QString result = calc_display->getAmountQString(false);
+    const KNumber amount = calc_display->getAmount();
     input_display->clear();
-    input_display->insert(result);
+    input_display->insertExactNumber(result, amount);
     input_display->setHasResult();
 }
 
@@ -2713,7 +2715,7 @@ int KCalculator::commitInput()
         return rawToText.value(rawIndex, rawToText.isEmpty() ? rawIndex : rawToText.last());
     };
 
-    m_ParsingResult = m_parser.stringToTokenQueue(rawInput, m_baseMode, m_tokenQueue, m_inputErrorIndex);
+    m_ParsingResult = m_parser.stringToTokenQueue(rawInput, m_baseMode, m_tokenQueue, m_inputErrorIndex, input_display->exactNumbers());
     m_inputErrorIndex = toTextIndex(m_inputErrorIndex);
 
     if (m_ParsingResult == KCalcParser::ParsingResult::Empty || m_ParsingResult == KCalcParser::ParsingResult::InvalidToken) {

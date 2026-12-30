@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "kcalc_exact_number.h"
 #include "kcalc_token.h"
 #include "knumber/knumber.h"
 
@@ -45,7 +46,8 @@ public:
 
     ParsingResult getParsingResult();
 
-    ParsingResult stringToTokenQueue(const QString &buffer, int base, QQueue<KCalcToken> &tokenQueue, int &errorIndex);
+    ParsingResult
+    stringToTokenQueue(const QString &buffer, int base, QQueue<KCalcToken> &tokenQueue, int &errorIndex, const QList<KCalcExactNumber> &exactNumbers = {});
     /*TODO: int stringToHTMLString(const QString& buffer, QString& htmlText);*/
 
     const QString tokenToString(KCalcToken::TokenCode tokenCode);

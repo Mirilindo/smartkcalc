@@ -8,8 +8,11 @@
 #include "kcalc_number_format.h"
 
 #include <QPainter>
+#include <QRegularExpression>
 #include <QSignalBlocker>
 #include <QStyleOptionFrame>
+
+#include <algorithm>
 
 //------------------------------------------------------------------------------
 // Name: KCalcInputDisplay
@@ -26,6 +29,7 @@ KCalcInputDisplay::KCalcInputDisplay(QWidget *parent)
     // Connected here (rather than by the owner) so it always runs before any external
     // slot connected to textChanged() later (e.g. KCalculator::slotInputChanged), and
     // so it also covers keyboard typing, not just button clicks.
+    connect(this, &QLineEdit::textChanged, this, &KCalcInputDisplay::trackExactNumbers);
     connect(this, &QLineEdit::textChanged, this, &KCalcInputDisplay::regroupDigits);
     connect(this, &QLineEdit::textChanged, this, [this]() {
         showExpression(QString());
@@ -104,6 +108,80 @@ void KCalcInputDisplay::insertToken(const QString &token)
 
     this->insert(token);
     m_hasResult = false;
+}
+
+//------------------------------------------------------------------------------
+// Name: insertExactNumber
+// Desc: like insertToken(), for a number that has more digits than its text. The line remembers
+//       its value for as long as these digits are left alone.
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::insertExactNumber(const QString &number, const KNumber &value)
+{
+    m_insertedNumber = number;
+    m_insertedValue = value;
+    insertToken(number);
+    m_insertedNumber.clear();
+}
+
+//------------------------------------------------------------------------------
+// Name: exactNumbers
+// Desc: in decimal only: their text would be another number in another base
+//------------------------------------------------------------------------------
+QList<KCalcExactNumber> KCalcInputDisplay::exactNumbers() const
+{
+    return m_numberBase == 10 ? m_exactNumbers : QList<KCalcExactNumber>();
+}
+
+//------------------------------------------------------------------------------
+// Name: trackExactNumbers
+// Desc: follows the exact numbers through a change of the text: they move with what is written
+//       before them, and are forgotten once changed themselves
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::trackExactNumbers()
+{
+    QList<int> rawToText;
+    const QString raw = KCalcNumberFormatter::stripGrouping(text(), &rawToText);
+
+    // What changed is between the longest common start and the longest common end.
+    const int shorter = qMin(raw.length(), m_trackedText.length());
+    int before = 0;
+    while (before < shorter && raw.at(before) == m_trackedText.at(before)) {
+        ++before;
+    }
+    int after = 0;
+    while (after < shorter - before && raw.at(raw.length() - 1 - after) == m_trackedText.at(m_trackedText.length() - 1 - after)) {
+        ++after;
+    }
+    const int changedUntil = m_trackedText.length() - after;
+    const int shift = raw.length() - m_trackedText.length();
+    m_exactNumbers.removeIf([before, changedUntil](const KCalcExactNumber &number) {
+        return number.end > before && number.start < changedUntil;
+    });
+    for (KCalcExactNumber &number : m_exactNumbers) {
+        if (number.start >= changedUntil) {
+            number.start += shift;
+            number.end += shift;
+        }
+    }
+    m_trackedText = raw;
+
+    if (m_insertedNumber.isEmpty() || m_numberBase != 10) {
+        return;
+    }
+    const int cursor = std::lower_bound(rawToText.cbegin(), rawToText.cend(), cursorPosition()) - rawToText.cbegin();
+    const int start = cursor - m_insertedNumber.length();
+    if (start < 0 || raw.mid(start, m_insertedNumber.length()) != m_insertedNumber) {
+        return; // not there yet: the line is being cleared first
+    }
+    // The sign is not part of the number for the parser, and a complex one is two numbers.
+    static const QRegularExpression digits(QStringLiteral("\\d+([.,]\\d+)?(e[+-]?\\d+)?"));
+    auto it = digits.globalMatch(m_insertedNumber);
+    while (it.hasNext()) {
+        const QRegularExpressionMatch match = it.next();
+        const bool imaginary = m_insertedNumber.mid(match.capturedEnd()).startsWith(QLatin1Char('i'));
+        const KNumber part = imaginary ? m_insertedValue.imaginaryPart() : m_insertedValue.realPart();
+        m_exactNumbers.append({start + int(match.capturedStart()), start + int(match.capturedEnd()), part.abs()});
+    }
 }
 
 //------------------------------------------------------------------------------
