@@ -191,7 +191,7 @@ int KStats::count() const
 //------------------------------------------------------------------------------
 bool KStats::error()
 {
-    bool value = m_errorFlag = false;
+    const bool value = m_errorFlag;
     m_errorFlag = false;
     return value;
 }

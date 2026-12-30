@@ -31,6 +31,7 @@
 #include <QStyle>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTextEdit>
 #include <QWindow>
 
 #include <algorithm>
@@ -369,6 +370,78 @@ private Q_SLOTS:
         QCOMPARE(display->text(), QS("6"));
         press({QS("Mean"), QS("NData")});
         QCOMPARE(input->text(), QS("4"));
+    }
+
+    // The mean of nothing was 0, and so was the deviation over N-1 of a single number.
+    void testStatisticsWithoutEnoughData()
+    {
+        const auto press = [this](const QStringList &names) {
+            for (const QString &name : names) {
+                m_calc->findChild<QAbstractButton *>(QS("pb") + name)->click();
+            }
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetStatisticMode"));
+
+        const struct {
+            QStringList data, key;
+            QString label;
+        } errors[] = {
+            {{}, {QS("Mean")}, QS("Mean =")},
+            {{}, {QS("Sd")}, QS("σN =")},
+            {{}, {QS("Med")}, QS("Median =")},
+            {{}, {QS("Shift"), QS("Sd")}, QS("σ<sub>N-1</sub> =")},
+            {{QS("5"), QS("Dat")}, {QS("Shift"), QS("Sd")}, QS("σ<sub>N-1</sub> =")},
+        };
+        for (const auto &e : errors) {
+            press({QS("CSt")});
+            press(e.data);
+            press(e.key);
+            for (int i = 0; i < 2; ++i) { // = has nothing to do
+                QCOMPARE(display->text(), QS("Math error"));
+                QCOMPARE(input->shownExpression(), e.label);
+                QVERIFY(input->text().isEmpty());
+                press({QS("Equal")});
+            }
+
+            // The next key starts anew, and the error does not stick to the keys that always have a result.
+            press({QS("7"), QS("Plus"), QS("1"), QS("Equal")});
+            QCOMPARE(display->text(), QS("8"));
+            for (const QStringList &key : {QStringList{QS("NData")}, QStringList{QS("Shift"), QS("NData")}, QStringList{QS("Shift"), QS("Mean")}}) {
+                press(e.key);
+                QCOMPARE(display->text(), QS("Math error"));
+                press(key);
+                QVERIFY(display->text() != QS("Math error"));
+            }
+        }
+
+        // The history says it too, and the message goes with the next key, even an incomplete one.
+        press({QS("CSt")});
+        m_calc->activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(m_calc.get()));
+        input->setFocus();
+        QVERIFY(input->hasFocus());
+        press({QS("Mean")});
+        QVERIFY(!input->hasFocus());
+        const QString history = m_calc->findChild<QTextEdit *>(QS("calc_history"))->toPlainText();
+        QCOMPARE(history.section(QLatin1Char('\n'), 0, 0).simplified(), QS("Mean = Math error"));
+        press({QS("Plus")});
+        QCOMPARE(input->shownExpression(), QString());
+        QCOMPARE(display->text(), QString());
+
+        // These are 0, not errors.
+        for (const QStringList &key : {QStringList{QS("NData")}, QStringList{QS("Shift"), QS("NData")}, QStringList{QS("Shift"), QS("Mean")}}) {
+            press({QS("CSt")});
+            press(key);
+            QCOMPARE(display->text(), QS("0"));
+        }
+        press({QS("5"), QS("Dat"), QS("Sd")});
+        QCOMPARE(display->text(), QS("0"));
+
+        // The memory keeps what it had.
+        press({QS("9"), QS("MemStore"), QS("CSt"), QS("Mean"), QS("MemStore"), QS("AllClear"), QS("MemRecall"), QS("Plus"), QS("1"), QS("Equal")});
+        QCOMPARE(display->text(), QS("10"));
     }
 
     // The same cause, the other way round: nothing refreshed the display while the expression

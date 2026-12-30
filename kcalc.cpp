@@ -1726,6 +1726,18 @@ void KCalculator::continueFromResult()
 void KCalculator::showStatResult(const QString &label)
 {
     input_display->reset(); // what was typed, and the wish of the last message to be overwritten
+
+    bool error = false;
+    m_core.lastOutput(error);
+    if (error) { // not enough data; the line stays empty, as there is no number to go on from
+        updateDisplay(UpdateMathError);
+        calc_history->addResultToHistory(calc_display->text());
+        input_display->showExpression(label);
+        input_display->clearFocus();
+        m_resultShown = true; // until the next change of the line, as after =
+        return;
+    }
+
     updateDisplay(UpdateFromCore);
     const KNumber amount = calc_display->getAmount();
     calc_history->addResultToHistory(amount.toQString(KCalcSettings::precision()));

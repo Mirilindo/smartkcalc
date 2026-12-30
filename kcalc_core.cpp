@@ -33,6 +33,7 @@ void CalcEngine::statCount(const KNumber &input)
 {
     Q_UNUSED(input);
     m_bufferResult = KNumber(stats.count());
+    m_errorGlobal = false;
 }
 
 void CalcEngine::statDataNew(const KNumber &input)
@@ -83,6 +84,7 @@ void CalcEngine::statSum(const KNumber &input)
 {
     Q_UNUSED(input);
     m_bufferResult = stats.sum();
+    m_errorGlobal = false;
 }
 
 void CalcEngine::statSumSquares(const KNumber &input)
