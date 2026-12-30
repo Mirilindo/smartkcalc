@@ -530,6 +530,53 @@ private Q_SLOTS:
         }
     }
 
+    // The engine used to work with no more digits than the display shows, so that rounding errors
+    // showed there. The expected values were computed apart, with GNU bc.
+    void testEveryDigitShownIsRight_data()
+    {
+        QTest::addColumn<QString>("mode");
+        QTest::addColumn<QString>("key"); // the angle unit or the base
+        QTest::addColumn<int>("precision");
+        QTest::addColumn<QString>("expression");
+        QTest::addColumn<QString>("expected");
+        const QString science = QS("slotSetScienceMode");
+        const QString numeral = QS("slotSetNumeralMode");
+        const QString rad = QS("radRadio");
+        const QString hex = QS("hexButton");
+        QTest::newRow("ln") << science << rad << 12 << QS("ln(1,0001)") << QS("9,99950003333e-05");
+        QTest::newRow("cancellation") << science << rad << 12 << QS("√(100000001)-10000") << QS("4,9999999875e-05");
+        QTest::newRow("cos, large angle") << science << rad << 12 << QS("cos(71067+675,115)") << QS("0,761506156174");
+        QTest::newRow("tan, large angle") << science << rad << 12 << QS("tan(320,138×27,645×(449,325+99981))") << QS("-20,4396083158");
+        QTest::newRow("30 digits") << science << rad << 30 << QS("ln(1,0001)") << QS("9,99950003333083353331666809511e-05");
+        // These bases drop what follows the decimal separator: just below 5 shows as 4.
+        QTest::newRow("square of a root, hex") << numeral << hex << 12 << QS("√(5)²") << QS("5");
+        QTest::newRow("sixth root, hex") << numeral << hex << 12 << QS("1B0829⌄6") << QS("B");
+    }
+
+    void testEveryDigitShownIsRight()
+    {
+        QFETCH(const QString, mode);
+        QFETCH(const QString, key);
+        QFETCH(const int, precision);
+        QFETCH(const QString, expression);
+        QFETCH(const QString, expected);
+        const auto before = KCalcSettings::precision();
+        const auto restore = qScopeGuard([this, before] {
+            KCalcSettings::setPrecision(before);
+            QMetaObject::invokeMethod(m_calc.get(), "updateSettings");
+        });
+        KCalcSettings::setPrecision(precision);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "updateSettings"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode.toLatin1().constData()));
+        m_calc->findChild<QAbstractButton *>(key)->click();
+
+        m_calc->findChild<QLineEdit *>(QS("input_display"))->insert(expression);
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        QString shown = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        shown.remove(QChar(0x202f)); // the grouping, tested elsewhere
+        QCOMPARE(shown, expected);
+    }
+
     // The result used to move to the input line and leave the display empty
     // (https://bugs.kde.org/show_bug.cgi?id=523440). Now it stays, and the line shows the
     // calculation, but every key must go on as if the line held the result: it does.

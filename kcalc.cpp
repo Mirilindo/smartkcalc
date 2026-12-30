@@ -55,6 +55,11 @@ namespace
 {
 const int maxprecision = 1000;
 
+// Digits the engine carries beyond the ones on display. Without any, every step was rounded to
+// what the display shows, and the errors showed there too: ln(1.0001) was wrong from its ninth
+// digit on. They also bring sqrt(5)^2 back to 5: it came out just below, which is 4 in base 16.
+const int guardDigits = 20;
+
 // Corner radius of the keypad buttons, in pixels. Single knob for the rounding:
 // 0 gives square keys back, but see setColors() -- the keys are painted by
 // stylesheet either way, so 0 is not the same as the pre-fork native rendering.
@@ -3242,11 +3247,11 @@ bool KCalculator::event(QEvent *e)
 
 //------------------------------------------------------------------------------
 // Name: setPrecision
-// Desc: set the precision of the display
+// Desc: set the precision of the calculations, from the one of the display
 //------------------------------------------------------------------------------
 void KCalculator::setPrecision()
 {
-    KNumber::setDefaultFloatPrecision(KCalcSettings::precision());
+    KNumber::setDefaultFloatPrecision(KCalcSettings::precision() + guardDigits);
     updateDisplay({});
 }
 
