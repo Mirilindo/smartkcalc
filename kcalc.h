@@ -158,6 +158,7 @@ private:
     void continueFromResult();
     void showResult(const KNumber &amount, const QString &origin);
     void showStatResult(const QString &label);
+    void enableReciprocalKey();
 
     // button sets
     void showMemButtons(bool toggled);

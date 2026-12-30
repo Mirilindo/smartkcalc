@@ -504,6 +504,79 @@ private Q_SLOTS:
         QCOMPARE(m_calc->findChild<QLineEdit *>(QS("input_display"))->text(), QS("asinh("));
     }
 
+    // Outside decimal only whole numbers are shown, and 1/x was 0 for nearly all of them. With
+    // Shift the key is nCm, which is right in every base.
+    void testReciprocalNeedsDecimals()
+    {
+        const auto key = [this](const char *name) {
+            return m_calc->findChild<QAbstractButton *>(QLatin1String(name));
+        };
+        auto *const shift = key("pbShift");
+        auto *const reci = key("pbReci");
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+
+        const struct {
+            const char *base;
+            bool decimal;
+            QStringList five, two;
+            QString ten;
+        } bases[] = {
+            {"hexButton", false, {QS("pb5")}, {QS("pb2")}, QS("A")},
+            {"decButton", true, {QS("pb5")}, {QS("pb2")}, QS("10")},
+            {"octButton", false, {QS("pb5")}, {QS("pb2")}, QS("12")},
+            {"binButton", false, {QS("pb1"), QS("pb0"), QS("pb1")}, {QS("pb1"), QS("pb0")}, QS("1010")},
+        };
+        for (const auto &b : bases) {
+            key("pbAllClear")->click();
+            key(b.base)->click();
+            QCOMPARE(reci->isEnabled(), b.decimal);
+            shift->click();
+            QVERIFY(reci->isEnabled());
+            shift->click();
+            QCOMPARE(reci->isEnabled(), b.decimal);
+
+            for (const QString &digit : b.five) {
+                m_calc->findChild<QAbstractButton *>(digit)->click();
+            }
+            shift->click();
+            reci->click(); // nCm
+            QCOMPARE(reci->isEnabled(), b.decimal); // Shift went off
+            for (const QString &digit : b.two) {
+                m_calc->findChild<QAbstractButton *>(digit)->click();
+            }
+            key("pbEqual")->click();
+            QCOMPARE(display->text().remove(QLatin1Char(' ')), b.ten);
+
+            // The keys that are right on whole numbers stay.
+            for (const char *const name : {"pbSqrt", "pbPercent", "pbPower", "pbSquare", "pbFactorial", "pbMod"}) {
+                QVERIFY2(key(name)->isEnabled(), name);
+            }
+        }
+
+        // The base changes while Shift is on.
+        key("decButton")->click();
+        shift->click();
+        key("hexButton")->click();
+        QVERIFY(shift->isChecked() && reci->isEnabled());
+        shift->click();
+        QVERIFY(!reci->isEnabled());
+
+        // The other modes are always decimal.
+        for (const char *const mode : {"slotSetScienceMode", "slotSetStatisticMode"}) {
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+            key("hexButton")->click();
+            QVERIFY(!reci->isEnabled());
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+            QVERIFY2(reci->isEnabled(), mode);
+            input->clear();
+            key("pb4")->click();
+            reci->click();
+            QCOMPARE(display->text(), QS("0,25"));
+        }
+    }
+
     void testTypingSwitchesShiftOff()
     {
         auto *const shift = m_calc->findChild<QAbstractButton *>(QS("pbShift"));

@@ -1054,6 +1054,7 @@ void KCalculator::slotBaseSelected()
             btn->setEnabled(true);
         }
     }
+    enableReciprocalKey();
 
     slotInputChanged();
 }
@@ -1161,6 +1162,7 @@ void KCalculator::slotShifttoggled(bool flag)
     m_shiftMode = flag;
 
     Q_EMIT switchMode(ModeShift, flag);
+    enableReciprocalKey();
     paintShiftKey();
 
     if (m_shiftMode) {
@@ -1168,6 +1170,16 @@ void KCalculator::slotShifttoggled(bool flag)
     } else {
         shift_label->setText(QStringLiteral(""));
     }
+}
+
+//------------------------------------------------------------------------------
+// Name: enableReciprocalKey
+// Desc: outside decimal only whole numbers are shown, and 1/x is 0 for nearly all of them.
+//       With Shift the key is nCm, which is right in every base.
+//------------------------------------------------------------------------------
+void KCalculator::enableReciprocalKey()
+{
+    pbReci->setEnabled(m_baseMode == 10 || m_shiftMode);
 }
 
 //------------------------------------------------------------------------------
