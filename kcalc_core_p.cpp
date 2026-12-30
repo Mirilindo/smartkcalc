@@ -343,6 +343,13 @@ KNumber CalcEngineP::complement(const KNumber &input)
     return ~input;
 }
 
+// The same 64 bits, read with a sign: in decimal ~1 is -2, as 5 - 7 is.
+KNumber CalcEngineP::signedComplement(const KNumber &input)
+{
+    const KNumber result = complement(input);
+    return result.type() == KNumber::TypeInteger ? KNumber(static_cast<qint64>(result.toUint64())) : result;
+}
+
 KNumber CalcEngineP::cosDeg(const KNumber &input)
 {
     if (input.type() == KNumber::TypeError) {

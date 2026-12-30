@@ -577,6 +577,83 @@ private Q_SLOTS:
         }
     }
 
+    // Cmp 1 was 1.84467440737e+19 in decimal, where 5 - 7, the same 64 bits, is -2.
+    void testComplementHasASignInDecimal()
+    {
+        const auto key = [this](const QString &name) {
+            m_calc->findChild<QAbstractButton *>(name)->click();
+        };
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+
+        const struct {
+            QString base;
+            QStringList keys;
+            QString result;
+        } results[] = {
+            {QS("decButton"), {QS("Cmp"), QS("1")}, QS("-2")},
+            {QS("decButton"), {QS("5"), QS("Minus"), QS("7")}, QS("-2")},
+            {QS("decButton"), {QS("Cmp"), QS("2"), QS("4"), QS("5")}, QS("-246")},
+            {QS("decButton"), {QS("Cmp"), QS("5"), QS("AND"), QS("2"), QS("5"), QS("5")}, QS("250")},
+            {QS("hexButton"), {QS("Cmp"), QS("1")}, QS("FFFFFFFFFFFFFFFE")},
+            {QS("hexButton"), {QS("5"), QS("Minus"), QS("7")}, QS("FFFFFFFFFFFFFFFE")},
+            {QS("hexButton"), {QS("Cmp"), QS("1"), QS("Rsh"), QS("4")}, QS("FFFFFFFFFFFFFFF")},
+            {QS("octButton"), {QS("Cmp"), QS("1")}, QS("1777777777777777777776")},
+            {QS("binButton"), {QS("Cmp"), QS("1")}, QString(63, QLatin1Char('1')) + QLatin1Char('0')},
+        };
+        for (const auto &r : results) {
+            key(QS("pbAllClear"));
+            key(r.base);
+            for (const QString &name : r.keys) {
+                key(QS("pb") + name);
+            }
+            key(QS("pbEqual"));
+            QCOMPARE(display->text().remove(QLatin1Char(' ')), r.result);
+        }
+
+        // It goes on as any negative result does, and back to where it came from.
+        key(QS("pbAllClear"));
+        key(QS("decButton"));
+        for (const char *const name : {"Cmp", "5", "Equal", "Plus", "6", "Equal"}) {
+            key(QS("pb") + QLatin1String(name));
+        }
+        QCOMPARE(display->text(), QS("0"));
+        for (const char *const name : {"AllClear", "Cmp", "5", "Equal", "MemStore", "AllClear", "Cmp", "MemRecall", "Equal"}) {
+            key(QS("pb") + QLatin1String(name));
+        }
+        QCOMPARE(display->text(), QS("5"));
+
+        for (const char *const name : {"AllClear", "Cmp", "0", "Period", "5", "Equal"}) { // no bits to turn over
+            key(QS("pb") + QLatin1String(name));
+        }
+        QCOMPARE(display->text(), QS("Math error"));
+
+        // Up to the ends of the 64 bits, and with a number written without a sign.
+        const auto type = [&key](const QString &digits) {
+            for (const QChar digit : digits) {
+                key(QS("pb") + digit);
+            }
+        };
+        const struct {
+            QString number, added, sum;
+        } ends[] = {
+            {QS("0"), QS("1"), QS("0")},
+            {QS("9223372036854775807"), QS("9223372036854775807"), QS("-1")},
+            {QS("9223372036854775808"), QS("1"), QS("9,22337203685e+18")},
+            {QS("18446744073709551370"), QS("0"), QS("245")},
+            {QS("18446744073709551615"), QS("0"), QS("0")},
+        };
+        for (const auto &e : ends) {
+            key(QS("pbAllClear"));
+            key(QS("pbCmp"));
+            type(e.number);
+            key(QS("pbPlus"));
+            type(e.added);
+            key(QS("pbEqual"));
+            QCOMPARE(display->text(), e.sum);
+        }
+    }
+
     void testTypingSwitchesShiftOff()
     {
         auto *const shift = m_calc->findChild<QAbstractButton *>(QS("pbShift"));

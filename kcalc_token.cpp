@@ -262,6 +262,9 @@ void KCalcToken::setToken(TokenCode tokenCode)
     case OnesComplement:
         setRightUnaryToken(CalcEngineP::complement, ONE_S_COMPLEMENT_PRIORITY_LEVEL);
         break;
+    case SignedOnesComplement:
+        setRightUnaryToken(CalcEngineP::signedComplement, ONE_S_COMPLEMENT_PRIORITY_LEVEL);
+        break;
     case Rsh:
         setBinaryToken(CalcEngineP::execRsh, RSH_STR_PRIORITY_LEVEL);
         break;

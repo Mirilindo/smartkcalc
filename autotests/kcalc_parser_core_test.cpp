@@ -170,6 +170,11 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("& test 2") << QS("0b10 & 0b11 & 0b110") << 10 << QS("2");
     QTest::newRow("| test 1") << QS("0b10 | 0b1") << 10 << QS("3");
     QTest::newRow("~ test 1") << QS("~~0b10") << 10 << QS("2");
+    QTest::newRow("~ test 2") << QS("~245") << 10 << QS("-246");
+    QTest::newRow("~ test 3") << QS("~0") << 10 << QS("-1");
+    QTest::newRow("~ test 4") << QS("~(0-246)") << 10 << QS("245");
+    QTest::newRow("~ test 5") << QS("~5+6") << 10 << QS("0");
+    QTest::newRow("~ test 6") << QS("~F5 >> 3C") << 16 << QS("15"); // no sign outside decimal
     QTest::newRow("<< test 1") << QS("0b10<<1") << 10 << QS("4");
     QTest::newRow(">> test 1") << QS("0b10>>1") << 10 << QS("1");
 

@@ -24,6 +24,7 @@ public:
     static KNumber areaSinHyp(const KNumber &input);
     static KNumber areaTangensHyp(const KNumber &input);
     static KNumber complement(const KNumber &input);
+    static KNumber signedComplement(const KNumber &input);
     static KNumber cube(const KNumber &input);
     static KNumber cubeRoot(const KNumber &input);
     static KNumber exp(const KNumber &input);

@@ -105,6 +105,7 @@ public:
         Or,
         Xor,
         OnesComplement,
+        SignedOnesComplement,
         TwosComplement,
         Rsh,
         Lsh,

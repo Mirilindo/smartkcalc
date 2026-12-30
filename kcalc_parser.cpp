@@ -458,7 +458,7 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
     }
     if (s.startsWith(onesCompStr)) {
         index++;
-        return KCalcToken::TokenCode::OnesComplement;
+        return base == 10 ? KCalcToken::TokenCode::SignedOnesComplement : KCalcToken::TokenCode::OnesComplement;
     }
     if (s.startsWith(factorialStr)) {
         index++;
