@@ -316,6 +316,61 @@ private Q_SLOTS:
         }
     }
 
+    // The line said "Mean =" and held just that: with 3 on display, + 1 = gave 1, and MS kept nothing.
+    void testStatisticsResultsCanBeUsed()
+    {
+        const auto press = [this](const QStringList &names) {
+            for (const QString &name : names) {
+                m_calc->findChild<QAbstractButton *>(QS("pb") + name)->click();
+            }
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetStatisticMode"));
+        press({QS("2"), QS("Dat"), QS("4"), QS("Dat"), QS("9"), QS("Dat")});
+
+        const struct {
+            QStringList keys;
+            QString label, result, plusOne;
+        } results[] = {
+            {{QS("NData")}, QS("Number of data entered ="), QS("3"), QS("4")},
+            {{QS("Shift"), QS("NData")}, QS("Sum of all data items ="), QS("15"), QS("16")},
+            {{QS("Mean")}, QS("Mean ="), QS("5"), QS("6")},
+            {{QS("Shift"), QS("Mean")}, QS("Sum of squares ="), QS("101"), QS("102")},
+            {{QS("Sd")}, QS("σN ="), QS("2,94392028878"), QS("3,94392028878")},
+            {{QS("Shift"), QS("Sd")}, QS("σ<sub>N-1</sub> ="), QS("3,60555127546"), QS("4,60555127546")},
+            {{QS("Med")}, QS("Median ="), QS("4"), QS("5")},
+        };
+        for (const auto &r : results) {
+            press(r.keys);
+            QCOMPARE(input->shownExpression(), r.label);
+            QCOMPARE(display->text(), r.result);
+            press({QS("Equal")}); // nothing more to do
+            QCOMPARE(input->shownExpression(), r.label);
+            QCOMPARE(display->text(), r.result);
+
+            press({QS("Plus"), QS("1"), QS("Equal")});
+            QCOMPARE(input->shownExpression(), r.result + QS("+1 ="));
+            QCOMPARE(display->text(), r.plusOne);
+        }
+
+        // A function applies to it, a digit starts anew, and the memory takes it.
+        press({QS("Mean"), QS("Square"), QS("Equal")});
+        QCOMPARE(display->text(), QS("25"));
+        press({QS("Mean"), QS("7"), QS("Plus"), QS("1"), QS("Equal")});
+        QCOMPARE(display->text(), QS("8"));
+        press({QS("Mean"), QS("MemStore"), QS("AllClear"), QS("MemRecall"), QS("Plus"), QS("1"), QS("Equal")});
+        QCOMPARE(display->text(), QS("6"));
+
+        // Right after a message, or in the middle of a calculation; the data are still there.
+        press({QS("8"), QS("Dat"), QS("NData"), QS("Plus"), QS("1"), QS("Equal")});
+        QCOMPARE(display->text(), QS("5"));
+        press({QS("7"), QS("Plus"), QS("Med")});
+        QCOMPARE(display->text(), QS("6"));
+        press({QS("Mean"), QS("NData")});
+        QCOMPARE(input->text(), QS("4"));
+    }
+
     // The same cause, the other way round: nothing refreshed the display while the expression
     // was incomplete, so Shift stayed on and changed the next key too.
     void testShiftLeavesTheNextKeyAlone_data()

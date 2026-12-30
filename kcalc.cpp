@@ -1667,11 +1667,20 @@ void KCalculator::slotEqualclicked()
     const QString expression = input_display->text();
     const std::optional<KNumber> result = chainResult();
     if (result && !expression.isEmpty()) {
-        // Everything is as after a plain chainResult(), but for what is on screen.
-        calc_display->setAmount(*result);
-        input_display->showExpression(expression + QStringLiteral(" ="));
-        m_resultShown = true;
+        showResult(*result, expression + QStringLiteral(" ="));
     }
+}
+
+//------------------------------------------------------------------------------
+// Name: showResult
+// Desc: keeps a result on display, with where it comes from above. Everything else is as after
+//       continueFromResult(): the next key finds the result in the input line.
+//------------------------------------------------------------------------------
+void KCalculator::showResult(const KNumber &amount, const QString &origin)
+{
+    calc_display->setAmount(amount);
+    input_display->showExpression(origin);
+    m_resultShown = true;
 }
 
 //------------------------------------------------------------------------------
@@ -1689,13 +1698,37 @@ std::optional<KNumber> KCalculator::chainResult()
     } else {
         commitResult();
         const KNumber amount = calc_display->getAmount();
-        QString result = calc_display->getAmountQString(false);
-        this->input_display->clear();
-        this->input_display->insert(result);
-        this->input_display->setHasResult();
+        continueFromResult();
         return amount;
     }
     return std::nullopt;
+}
+
+//------------------------------------------------------------------------------
+// Name: continueFromResult
+// Desc: what is on display becomes the text of the input line, for the next key to go on from
+//------------------------------------------------------------------------------
+void KCalculator::continueFromResult()
+{
+    const QString result = calc_display->getAmountQString(false);
+    input_display->clear();
+    input_display->insert(result);
+    input_display->setHasResult();
+}
+
+//------------------------------------------------------------------------------
+// Name: showStatResult
+// Desc: displays what a statistics key has just computed. The label used to be the text of the
+//       input line, so that the next key had no number to go on from: Mean, + 1 = gave 1.
+//------------------------------------------------------------------------------
+void KCalculator::showStatResult(const QString &label)
+{
+    input_display->reset(); // what was typed, and the wish of the last message to be overwritten
+    updateDisplay(UpdateFromCore);
+    const KNumber amount = calc_display->getAmount();
+    calc_history->addResultToHistory(amount.toQString(KCalcSettings::precision()));
+    continueFromResult();
+    showResult(amount, label);
 }
 
 //------------------------------------------------------------------------------
@@ -1795,22 +1828,19 @@ void KCalculator::slotModclicked()
 //------------------------------------------------------------------------------
 void KCalculator::slotStatNumclicked()
 {
-    this->input_display->clear();
-    this->input_display->slotSetHardOverwrite();
-
+    QString label;
     if (!m_shiftMode) {
         m_core.statCount(KNumber::Zero);
         this->calc_history->addToHistory(i18n("Number of data entered = "), false);
-        this->input_display->insert(i18n("Number of data entered ="));
+        label = i18n("Number of data entered =");
     } else {
         pbShift->setChecked(false);
         m_core.statSum(KNumber::Zero);
         calc_history->addToHistory(QString::fromUtf8("\xce\xa3") + QLatin1Char('x') + QLatin1Char('='), false);
-        this->input_display->insert(i18n("Sum of all data items ="));
+        label = i18n("Sum of all data items =");
     }
 
-    updateDisplay(UpdateFromCore);
-    calc_history->addResultToHistory(calc_display->getAmount().toQString(KCalcSettings::precision()));
+    showStatResult(label);
 }
 
 //------------------------------------------------------------------------------
@@ -1819,22 +1849,19 @@ void KCalculator::slotStatNumclicked()
 //------------------------------------------------------------------------------
 void KCalculator::slotStatMeanclicked()
 {
-    this->input_display->clear();
-    this->input_display->slotSetHardOverwrite();
-
+    QString label;
     if (!m_shiftMode) {
         m_core.statMean(KNumber::Zero);
-        this->input_display->insert(QStringLiteral("Mean ="));
+        label = QStringLiteral("Mean =");
         calc_history->addToHistory(i18n("Mean = "), false);
     } else {
         pbShift->setChecked(false);
         m_core.statSumSquares(KNumber::Zero);
-        this->input_display->insert(i18n("Sum of squares ="));
+        label = i18n("Sum of squares =");
         calc_history->addToHistory(QString::fromUtf8("\xce\xa3") + QStringLiteral("x<sub>i</sub><sup>2</sup> = "), false);
     }
 
-    updateDisplay(UpdateFromCore);
-    calc_history->addResultToHistory(calc_display->getAmount().toQString(KCalcSettings::precision()));
+    showStatResult(label);
 }
 
 //------------------------------------------------------------------------------
@@ -1843,23 +1870,20 @@ void KCalculator::slotStatMeanclicked()
 //------------------------------------------------------------------------------
 void KCalculator::slotStatStdDevclicked()
 {
-    this->input_display->clear();
-    this->input_display->slotSetHardOverwrite();
-
+    QString label;
     if (m_shiftMode) {
         // std (n-1)
         m_core.statStdSample(KNumber::Zero);
         pbShift->setChecked(false);
-        this->input_display->insert(QString::fromUtf8("\xcf\x83") + QStringLiteral("<sub>N-1</sub> ="));
+        label = QString::fromUtf8("\xcf\x83") + QStringLiteral("<sub>N-1</sub> =");
         calc_history->addToHistory(QString::fromUtf8("\xcf\x83") + QStringLiteral("<sub>N-1</sub> = "), false);
     } else {
         m_core.statStdDeviation(KNumber::Zero);
-        this->input_display->insert(QString::fromUtf8("\xcf\x83") + QStringLiteral("N ="));
+        label = QString::fromUtf8("\xcf\x83") + QStringLiteral("N =");
         calc_history->addToHistory(QString::fromUtf8("&sigma;") + QStringLiteral("<sub>N</sub> = "), false);
     }
 
-    updateDisplay(UpdateFromCore);
-    calc_history->addResultToHistory(calc_display->getAmount().toQString(KCalcSettings::precision()));
+    showStatResult(label);
 }
 
 //------------------------------------------------------------------------------
@@ -1868,19 +1892,14 @@ void KCalculator::slotStatStdDevclicked()
 //------------------------------------------------------------------------------
 void KCalculator::slotStatMedianclicked()
 {
-    this->input_display->clear();
-    this->input_display->slotSetHardOverwrite();
-
     m_core.statMedian(KNumber::Zero);
-    input_display->insert(i18n("Median ="));
     calc_history->addToHistory(i18n("Median = "), false);
 
     if (m_shiftMode) {
         pbShift->setChecked(false);
     }
 
-    updateDisplay(UpdateFromCore);
-    calc_history->addResultToHistory(calc_display->getAmount().toQString(KCalcSettings::precision()));
+    showStatResult(i18n("Median ="));
 }
 
 //------------------------------------------------------------------------------

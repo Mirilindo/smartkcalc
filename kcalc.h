@@ -155,6 +155,9 @@ private:
     void insertToInputDisplay(KCalcToken::TokenCode token);
     void insertToInputDisplay(const QString &token);
     std::optional<KNumber> chainResult();
+    void continueFromResult();
+    void showResult(const KNumber &amount, const QString &origin);
+    void showStatResult(const QString &label);
 
     // button sets
     void showMemButtons(bool toggled);
@@ -336,7 +339,7 @@ private:
     QList<QAbstractButton *> m_operationButtonList;
 
     QFont m_baseFont;
-    bool m_resultShown = false; // after =, see slotEqualclicked()
+    bool m_resultShown = false; // after = or a statistics key, see showResult()
     bool m_isStillInLaunch = true; // necessary for startup at minimum size
 
     CalcEngine m_core;
