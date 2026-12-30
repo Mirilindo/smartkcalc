@@ -2758,9 +2758,6 @@ void KCalculator::setColors()
         p.setColor(QPalette::WindowText, display.muted);
         label->setPalette(p);
     }
-    QPalette otherBases = numeralSystemView->palette();
-    otherBases.setColor(QPalette::WindowText, display.muted);
-    numeralSystemView->setPalette(otherBases);
     // The angle units, and the bases, each as one switch recessed like the result.
     const QString selectorCss =
         QStringLiteral(
@@ -2894,7 +2891,7 @@ void KCalculator::setColors()
     // fork color scheme: color-code buttons by role, each role independently
     // configurable in Settings > Colors (these roles instead of KCalc's original
     // seven, since several of those no longer map to a distinct visual group here).
-    // Always applied, independent of "Follow system theme" (that toggle only
+    // Always applied, independent of "Use the default display colors" (that toggle only
     // affects the LCD display colors below) -- differentiating keys by color is
     // this fork's whole point, not an opt-in extra.
     applyColor(roleColor(RoleConstants), m_constButtons);

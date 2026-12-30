@@ -143,10 +143,8 @@ void KCalcDisplay::setTempSettings()
     if (m_usingTempSettings) {
         return;
     }
-    QFont newFont = font();
-    newFont.setWeight(QFont::Weight::ExtraLight);
-    newFont.setPointSize(newFont.pointSize() - ErrorTextFontpointReduction);
-    QFrame::setFont(newFont);
+    m_usingTempSettings = true;
+    updateFont();
 
     QPalette tmpPalette = m_basePalette;
     if (m_basePalette.color(QPalette::Base).lightnessF() < 0.5) {
@@ -155,8 +153,6 @@ void KCalcDisplay::setTempSettings()
         KColorScheme::adjustForeground(tmpPalette, KColorScheme::NegativeText);
     }
     setPalette(tmpPalette);
-
-    m_usingTempSettings = true;
 }
 
 void KCalcDisplay::showErrorMessage(ErrorMessage errorMessage)
@@ -364,6 +360,7 @@ bool KCalcDisplay::setAmount(const KNumber &newAmount)
 void KCalcDisplay::setUnformattedText(const QString &string)
 {
     m_text = string;
+    updateFont();
     update();
     updateCursor();
     setAccessibleName(m_text);
@@ -375,6 +372,7 @@ void KCalcDisplay::setText(const QString &string)
     m_text = string;
     // m_text = formatNumber(m_text);
 
+    updateFont();
     update();
     setAccessibleName(m_text); // "Labels should be represented by only QAccessibleInterface and return their text as name"
     Q_EMIT changedText(m_text);
@@ -396,11 +394,20 @@ void KCalcDisplay::updateFont()
     // constants arbitrarily chosen, adjust/increase if scaling issues arise
     newFont.setPointSizeF(qMax(double(baseFont().pointSize()), qMin(resultRect().height() / 2.66, resultRect().width() / 14.55)));
 
-    QFrame::setFont(newFont);
-
+    // An error message is longer than most results. Decided here, for every new size of the font.
     if (m_usingTempSettings) {
-        setTempSettings();
+        newFont.setWeight(QFont::Weight::ExtraLight);
+        newFont.setPointSize(newFont.pointSize() - ErrorTextFontpointReduction);
     }
+
+    // Smaller when the text would not fit: it is aligned on the right, so that a long number lost
+    // its beginning, sign included, and read as another number.
+    const int available = resultRect().width() - 4 * textMargin();
+    for (int width; available > 0 && newFont.pointSizeF() > 1.5 && (width = QFontMetrics(newFont, this).horizontalAdvance(m_text)) > available;) {
+        newFont.setPointSizeF(qMax(1.0, qMin(newFont.pointSizeF() * available / width, newFont.pointSizeF() - 0.25)));
+    }
+
+    QFrame::setFont(newFont);
 }
 
 void KCalcDisplay::restoreSettings()
@@ -499,9 +506,8 @@ void KCalcDisplay::paintEvent(QPaintEvent *)
     painter.setPen(palette().color(QPalette::Text));
 
     // draw display text
-    const int margin = style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, nullptr);
     QRect cr = resultRect();
-    cr.adjust(margin * 2, 0, -margin * 2, 0); // provide a margin
+    cr.adjust(textMargin() * 2, 0, -textMargin() * 2, 0); // provide a margin
 
     const int align = QStyle::visualAlignment(layoutDirection(), Qt::AlignRight | Qt::AlignVCenter);
     painter.drawText(cr, align | Qt::TextSingleLine, m_text);
@@ -519,6 +525,11 @@ void KCalcDisplay::paintEvent(QPaintEvent *)
     for (int n = 0; n < NumStatusText; ++n) {
         painter.drawText(5 + n * w, h, m_strStatus[n]);
     }
+}
+
+int KCalcDisplay::textMargin() const
+{
+    return style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, nullptr);
 }
 
 QRect KCalcDisplay::resultRect() const

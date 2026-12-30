@@ -98,6 +98,7 @@ private:
     void setUnformattedText(const QString &string);
     void updateFont();
     QRect resultRect() const; // what is left to the result above the value in the other bases
+    int textMargin() const;
 
 private Q_SLOTS:
     void restoreSettings();

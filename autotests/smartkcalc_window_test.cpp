@@ -27,6 +27,7 @@
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QWindow>
@@ -408,6 +409,9 @@ private Q_SLOTS:
 
         // It lies on the result: a click there does not copy, and the result shrinks to leave it room.
         QClipboard *const clipboard = QGuiApplication::clipboard();
+        input->clear();
+        input->insert(QS("250+5"));
+        QVERIFY(!result->text().isEmpty()); // something to copy
         clipboard->setText(QS("kept"));
         const auto rows = others->findChildren<QLabel *>();
         for (QLabel *const row : rows) {
@@ -478,6 +482,73 @@ private Q_SLOTS:
         QTest::mouseClick(m_calc->findChild<QWidget *>(QS("degRadio")), Qt::LeftButton);
     }
 
+    // An error message is longer than most results: it is set smaller and thinner, and has to stay so.
+    void testErrorMessagesFit()
+    {
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        for (const char *mode : {"slotSetSimpleMode", "slotSetScienceMode", "slotSetStatisticMode", "slotSetNumeralMode"}) {
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+            for (const QSize &size : {m_calc->minimumSize(), QSize(414, 620), QSize(756, 800)}) {
+                m_calc->resize(size.expandedTo(m_calc->minimumSize()));
+                input->clear();
+                input->insert(QS("5+*3"));
+                m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+                QTest::qWait(20);
+                QCOMPARE(result->text(), QS("Malformed expression"));
+                QCOMPARE(result->font().weight(), QFont::ExtraLight);
+                QVERIFY2(result->fontMetrics().horizontalAdvance(result->text()) <= result->contentsRect().width(), mode);
+
+                m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
+                input->insert(QS("5+3"));
+                QTest::qWait(20);
+                QCOMPARE(result->text(), QS("8"));
+                QVERIFY(result->font().weight() != QFont::ExtraLight);
+            }
+        }
+    }
+
+    // A long result is set smaller rather than cut: it lost its beginning, the minus sign included.
+    void testLongResultsFit()
+    {
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        const int margin = result->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, nullptr);
+        const auto check = [&](const char *where) {
+            for (const QSize &size : {m_calc->minimumSize(), QSize(414, 620), QSize(560, 560), QSize(560, 700), QSize(756, 800)}) {
+                m_calc->resize(size.expandedTo(m_calc->minimumSize()));
+                input->clear();
+                input->insert(QS("1+1"));
+                QTest::qWait(20);
+                const qreal usual = result->font().pointSizeF();
+                // typed as well as computed, and shown before the window takes another size
+                input->clear();
+                input->insert(QLatin1String(where) == QLatin1String("binary") ? QS("0-1") : QS("-1/7*10^20"));
+                QTest::qWait(20);
+                QVERIFY2(result->text().size() > 16, qPrintable(result->text()));
+                QVERIFY2(result->fontMetrics().horizontalAdvance(result->text()) <= result->contentsRect().width() - 4 * margin, where);
+                m_calc->resize(m_calc->size() + QSize(200, 200));
+                QTest::qWait(20);
+                m_calc->resize(m_calc->size() - QSize(200, 200));
+                QTest::qWait(20);
+                QVERIFY2(result->fontMetrics().horizontalAdvance(result->text()) <= result->contentsRect().width() - 4 * margin, where);
+                // the next short one is back to its usual size
+                input->clear();
+                input->insert(QS("1+1"));
+                QTest::qWait(20);
+                QCOMPARE(result->font().pointSizeF(), usual);
+            }
+        };
+        for (const char *mode : {"slotSetSimpleMode", "slotSetScienceMode", "slotSetStatisticMode"}) {
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+            check(mode);
+        }
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        m_calc->findChild<QAbstractButton *>(QS("binButton"))->click();
+        check("binary");
+        m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+    }
+
     // The light and the dark part of the display keep their size from one mode to the next.
     void testDisplayHasTheSameProportionsInEveryMode()
     {
@@ -533,6 +604,7 @@ private Q_SLOTS:
         const QRect seven = place("pb7");
         const QRect result = place("calc_display");
         QCOMPARE(shown(), 0);
+        const qreal type = m_calc->findChild<QWidget *>(QS("calc_display"))->font().pointSizeF();
         for (const QString &text : {QS("5"), QS("5+"), QS("5+3"), QS("18446744073709551615"), QString()}) {
             input->clear();
             input->insert(text);
@@ -540,6 +612,7 @@ private Q_SLOTS:
             QCOMPARE(shown(), text.isEmpty() || text == QS("5+") ? 0 : 3);
             QCOMPARE(place("pb7"), seven);
             QCOMPARE(place("calc_display"), result);
+            QCOMPARE(m_calc->findChild<QWidget *>(QS("calc_display"))->font().pointSizeF(), type);
             QCOMPARE(m_calc->size(), window);
             QVERIFY(place("calc_display").contains(place("numeralSystemView"))); // 64 binary digits included
         }
