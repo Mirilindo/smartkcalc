@@ -1204,7 +1204,22 @@ void KCalculator::setMemoryInUse(bool inUse)
 //------------------------------------------------------------------------------
 void KCalculator::slotMemRecallclicked()
 {
-    input_display->insertToken(m_memoryNum.toQString(KCalcSettings::precision()));
+    QString recalled = m_memoryNum.toQString(KCalcSettings::precision());
+
+    if (m_baseMode != 10 && m_memoryNum.type() != KNumber::TypeError && m_memoryNum.type() != KNumber::TypeComplex) {
+        // The input line is read in the current base, and only takes whole numbers there. A
+        // negative one keeps its sign: its two's complement would be read as a huge number.
+        const KNumber whole = m_memoryNum.integerPart();
+        const quint64 magnitude = whole.abs().toUint64();
+        if (KNumber(magnitude) == whole.abs()) { // else too large for these bases: left as it was
+            recalled = QString::number(magnitude, m_baseMode).toUpper();
+            if (whole < KNumber::Zero) {
+                recalled.prepend(QLatin1Char('-'));
+            }
+        }
+    }
+
+    input_display->insertToken(recalled);
 }
 
 //------------------------------------------------------------------------------

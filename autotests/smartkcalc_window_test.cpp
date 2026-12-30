@@ -462,6 +462,73 @@ private Q_SLOTS:
         QVERIFY(key("pbMemRecall")->isEnabled() && key("pbMemClear")->isEnabled());
     }
 
+    // MR wrote the memory in decimal whatever the base: 1B came back as 27, read as hexadecimal
+    // (https://bugs.kde.org/show_bug.cgi?id=498233).
+    void testMemoryIsRecalledInTheCurrentBase_data()
+    {
+        QTest::addColumn<QString>("stored"); // an expression, in decimal
+        QTest::addColumn<QString>("base");
+        QTest::addColumn<QString>("recalled");
+        QTest::addColumn<QString>("plusThree");
+        QTest::newRow("hex") << QS("27") << QS("hexButton") << QS("1B") << QS("1E");
+        QTest::newRow("oct") << QS("27") << QS("octButton") << QS("33") << QS("36");
+        QTest::newRow("bin") << QS("27") << QS("binButton") << QS("11011") << QS("11110");
+        QTest::newRow("dec") << QS("27") << QS("decButton") << QS("27") << QS("30");
+        QTest::newRow("zero") << QS("0") << QS("hexButton") << QS("0") << QS("3");
+        // With a sign: FFFFFFFFFFFFFFE5, as in the display, would be read as 2^64-27.
+        QTest::newRow("negative") << QS("0-27") << QS("hexButton") << QS("-1B") << QS("FFFFFFFFFFFFFFE8");
+        QTest::newRow("small negative") << QS("0-2") << QS("hexButton") << QS("-2") << QS("1");
+        // Whole numbers only in these bases, as in the display.
+        QTest::newRow("fraction, hex") << QS("3,7") << QS("hexButton") << QS("3") << QS("6");
+        QTest::newRow("negative fraction, hex") << QS("0-3,7") << QS("hexButton") << QS("-3") << QS("0");
+        QTest::newRow("fraction, dec") << QS("3,7") << QS("decButton") << QS("3,7") << QS("6,7");
+        QTest::newRow("64 bits") << QS("2^64-1") << QS("hexButton") << QS("FFFFFFFFFFFFFFFF") << QString();
+        // Too large for these bases: refused, rather than recalled as something else.
+        QTest::newRow("65 bits") << QS("2^64") << QS("hexButton") << QString() << QString();
+    }
+
+    void testMemoryIsRecalledInTheCurrentBase()
+    {
+        QFETCH(const QString, stored);
+        QFETCH(const QString, base);
+        QFETCH(const QString, recalled);
+        QFETCH(const QString, plusThree);
+        const auto click = [this](const QString &name) {
+            m_calc->findChild<QAbstractButton *>(name)->click();
+        };
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click(QS("decButton"));
+        input->insert(stored);
+        click(QS("pbMemStore"));
+        click(QS("pbAllClear"));
+
+        click(base);
+        click(QS("pbMemRecall"));
+        if (recalled.isEmpty()) {
+            click(QS("pbEqual"));
+            QCOMPARE(m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text(), QS("Syntax error"));
+            return;
+        }
+        QCOMPARE(input->text(), recalled);
+
+        if (!plusThree.isEmpty()) {
+            click(QS("pbAllClear"));
+            input->insert(base == QS("binButton") ? QS("11+") : QS("3+"));
+            click(QS("pbMemRecall"));
+            click(QS("pbEqual"));
+            QCOMPARE(input->text(), plusThree);
+        }
+
+        // The memory itself is untouched: back in decimal, nothing was lost.
+        click(QS("pbAllClear"));
+        click(QS("decButton"));
+        click(QS("pbMemRecall"));
+        if (stored.toInt() != 0 || stored.contains(QLatin1Char(','))) { // else the expression, not its value
+            QCOMPARE(input->text(), QString(stored).replace(QS("0-"), QS("-")));
+        }
+    }
+
     void testClickingTheResultCopiesIt()
     {
         // In a locale whose separator is not the one Science mode groups with.
