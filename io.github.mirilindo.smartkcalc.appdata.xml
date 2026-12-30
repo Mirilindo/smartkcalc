@@ -43,6 +43,26 @@
   </provides>
   <launchable type="desktop-id">io.github.mirilindo.smartkcalc.desktop</launchable>
   <releases>
+    <release version="1.1.0" date="2026-12-30">
+      <description>
+        <p>A new look, and keys that show their state.</p>
+        <ul>
+          <li>Dark display in both schemes, and keys drawn as keycaps. Under a light scheme
+          they lie on a light grey, so that the white digits stand out.</li>
+          <li>The angle unit and the numeral system are chosen in the display, which keeps the
+          same size in every mode. The status bar is gone.</li>
+          <li>Shift, Hyp and the closing parenthesis show their state, and the memory keys are
+          greyed out while the memory is empty.</li>
+          <li>Trigonometry, logarithms, powers and statistics data entry have a shade of their
+          own.</li>
+          <li>A long result is shown in smaller type instead of losing its beginning in a small
+          window.</li>
+          <li>Clicking the result says that it was copied, and no longer copies an error or
+          empties the clipboard.</li>
+          <li>The icon shows in launchers that use GTK, such as rofi.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.1" date="2026-12-29">
       <description>
         <p>Bug fix release.</p>
@@ -81,19 +101,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>Simple mode, light scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/simple-light.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/simple-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Simple mode, dark scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/simple-dark.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/simple-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Science mode, with SI digit grouping</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/science-light.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/science-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Science mode, dark scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.0.0/screenshots/science-dark.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/science-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Numeral system mode in hexadecimal, light scheme</caption>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/numeral-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Numeral system mode in hexadecimal, dark scheme</caption>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/numeral-dark.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>

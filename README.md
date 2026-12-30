@@ -38,6 +38,10 @@ result follows `LC_NUMERIC`, so it reads `1,234,567.89` in an en_US locale and `
 in a French one. In Science mode it follows the SI instead, with groups of three on *both* sides
 of the decimal marker: `1 234 567.891 234`.
 
+**A display that says what is set.** It is dark in both schemes, and it is where the angle unit
+and the numeral system are chosen. In numeral system mode it also shows the value in the other
+bases. It keeps the same size from one mode to the next.
+
 **Keys that tell their state.** `Shift` lights up while it is on, and `Hyp` lights up together with
 the keys it acts on. The `)` key shows how many parentheses are still open.
 `MR` and `MC` are greyed out while the memory is empty. Clicking the result copies it.
