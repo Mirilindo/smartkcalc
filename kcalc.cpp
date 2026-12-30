@@ -1901,7 +1901,7 @@ void KCalculator::slotStatStdDevclicked()
         // std (n-1)
         m_core.statStdSample(KNumber::Zero);
         pbShift->setChecked(false);
-        label = QString::fromUtf8("\xcf\x83") + QStringLiteral("<sub>N-1</sub> =");
+        label = QString::fromUtf8("\xcf\x83") + QStringLiteral("N-1 =");
         calc_history->addToHistory(QString::fromUtf8("\xcf\x83") + QStringLiteral("<sub>N-1</sub> = "), false);
     } else {
         m_core.statStdDeviation(KNumber::Zero);

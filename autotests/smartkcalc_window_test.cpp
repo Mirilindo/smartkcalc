@@ -339,7 +339,7 @@ private Q_SLOTS:
             {{QS("Mean")}, QS("Mean ="), QS("5"), QS("6")},
             {{QS("Shift"), QS("Mean")}, QS("Sum of squares ="), QS("101"), QS("102")},
             {{QS("Sd")}, QS("σN ="), QS("2,94392028878"), QS("3,94392028878")},
-            {{QS("Shift"), QS("Sd")}, QS("σ<sub>N-1</sub> ="), QS("3,60555127546"), QS("4,60555127546")},
+            {{QS("Shift"), QS("Sd")}, QS("σN-1 ="), QS("3,60555127546"), QS("4,60555127546")},
             {{QS("Med")}, QS("Median ="), QS("4"), QS("5")},
         };
         for (const auto &r : results) {
@@ -391,8 +391,8 @@ private Q_SLOTS:
             {{}, {QS("Mean")}, QS("Mean =")},
             {{}, {QS("Sd")}, QS("σN =")},
             {{}, {QS("Med")}, QS("Median =")},
-            {{}, {QS("Shift"), QS("Sd")}, QS("σ<sub>N-1</sub> =")},
-            {{QS("5"), QS("Dat")}, {QS("Shift"), QS("Sd")}, QS("σ<sub>N-1</sub> =")},
+            {{}, {QS("Shift"), QS("Sd")}, QS("σN-1 =")},
+            {{QS("5"), QS("Dat")}, {QS("Shift"), QS("Sd")}, QS("σN-1 =")},
         };
         for (const auto &e : errors) {
             press({QS("CSt")});
