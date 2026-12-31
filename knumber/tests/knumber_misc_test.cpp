@@ -126,6 +126,8 @@ void KNumberMiscTest::testKNumberConstructors_data()
     QTest::newRow("KNumber(\"-.5e-100\")") << KNumber(QStringLiteral("-.5e-100")) << QStringLiteral("-5e-101") << KNumber::TypeFloat;
 
     QTest::newRow("KNumber(\"nan\")") << KNumber(QStringLiteral("nan")) << QStringLiteral("nan") << KNumber::TypeError;
+    QTest::newRow("KNumber(\"6|1\")") << KNumber(QStringLiteral("6|1")) << QStringLiteral("nan") << KNumber::TypeError;
+    QTest::newRow("KNumber(\"6E1\")") << KNumber(QStringLiteral("6E1")) << QStringLiteral("60") << KNumber::TypeInteger;
     QTest::newRow("KNumber(\"inf\")") << KNumber(QStringLiteral("inf")) << QStringLiteral("inf") << KNumber::TypeError;
     QTest::newRow("KNumber(\"-inf\")") << KNumber(QStringLiteral("-inf")) << QStringLiteral("-inf") << KNumber::TypeError;
 

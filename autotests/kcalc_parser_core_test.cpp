@@ -195,6 +195,11 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("& test 1") << QS("0b10 & 0b100") << 10 << QS("0");
     QTest::newRow("& test 2") << QS("0b10 & 0b11 & 0b110") << 10 << QS("2");
     QTest::newRow("| test 1") << QS("0b10 | 0b1") << 10 << QS("3");
+    // Without spaces, | was read as the e of an exponent.
+    QTest::newRow("| test 2") << QS("6|1") << 10 << QS("7");
+    QTest::newRow("| test 3") << QS("6|-1") << 10 << QS("-1");
+    QTest::newRow("exponent, small e") << QS("6e1") << 10 << QS("60");
+    QTest::newRow("exponent, capital E") << QS("6E1") << 10 << QS("60");
     QTest::newRow("~ test 1") << QS("~~0b10") << 10 << QS("2");
     QTest::newRow("~ test 2") << QS("~245") << 10 << QS("-246");
     QTest::newRow("~ test 3") << QS("~0") << 10 << QS("-1");

@@ -229,7 +229,7 @@ KNumber::KNumber(const QString &s)
     static const QRegularExpression hexIntegerRegex(QLatin1String("^0x[0-9A-Fa-f]{1,16}$"));
     static const QRegularExpression fractionRegex(QLatin1String("^[+-]?\\d+/\\d+$"));
 
-    const QString floatPattern = QString(QLatin1String("(([+-]?\\d*)(%1\\d*)?([e|E]([+-]?\\d+))?)")).arg(QRegularExpression::escape(DecimalSeparator));
+    const QString floatPattern = QString(QLatin1String("(([+-]?\\d*)(%1\\d*)?([eE]([+-]?\\d+))?)")).arg(QRegularExpression::escape(DecimalSeparator));
     const QRegularExpression floatRegex(QStringLiteral("^") + floatPattern + QStringLiteral("$"));
 
     static const QRegularExpression imaginaryUnitRegex(QLatin1String("^i$"));

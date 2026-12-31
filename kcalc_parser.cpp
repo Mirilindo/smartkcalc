@@ -13,7 +13,7 @@ const QString KCalcParser::binaryDigitsPattern = QStringLiteral("[0-1]{1,}");
 const QString KCalcParser::octalDigitsPattern = QStringLiteral("[0-7]{1,}");
 const QString KCalcParser::hexDigitsPattern = QStringLiteral("[0-9A-Fa-f]{1,}");
 
-const QString KCalcParser::decimalNumberPattern = QLatin1String("(0*)((\\d*)[.,]?\\d+([e|E]([+-]?\\d+))?)");
+const QString KCalcParser::decimalNumberPattern = QLatin1String("(0*)((\\d*)[.,]?\\d+([eE]([+-]?\\d+))?)");
 
 const QRegularExpression KCalcParser::binaryNumberDigitsRegex = QRegularExpression(KCalcParser::binaryDigitsPattern);
 const QRegularExpression KCalcParser::octalNumberDigitsRegex = QRegularExpression(KCalcParser::octalDigitsPattern);
