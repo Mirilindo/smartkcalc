@@ -3485,7 +3485,7 @@ void KCalculator::resizeEvent(QResizeEvent *event)
     QSize actualSize = KCalculator::size();
     QSize minSize = KCalculator::minimumSize();
     if (actualSize.width() < minSize.width() || actualSize.height() < minSize.height()) {
-        KCalculator::resize(minSize); // force window as small as possible for current layout
+        KCalculator::resize(actualSize.expandedTo(minSize)); // the other dimension stays as it is
     }
 
     // Adjust button fonts

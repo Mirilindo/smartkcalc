@@ -709,6 +709,30 @@ private Q_SLOTS:
         QCOMPARE(display->text().remove(QLatin1Char(' ')), result.isEmpty() ? line : result);
     }
 
+    // Next to other windows, a tiling desktop can give less width than the keys need. The window then
+    // took its minimum height too, and left the rest of its place empty.
+    void testNarrowWindowKeepsItsHeight()
+    {
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        QTest::qWait(20);
+        const QSize smallest = m_calc->minimumSize();
+        const QSize large = smallest + QSize(300, 300);
+        const struct {
+            QSize given, expected;
+        } sizes[] = {
+            {{smallest.width() - 50, large.height()}, {smallest.width(), large.height()}},
+            {{large.width(), smallest.height() - 50}, {large.width(), smallest.height()}},
+            {smallest - QSize(50, 50), smallest},
+            {large, large},
+        };
+        for (const auto &size : sizes) {
+            m_calc->resize(large + QSize(10, 10));
+            m_calc->windowHandle()->setMinimumSize({}); // the desktop does not ask
+            m_calc->windowHandle()->resize(size.given);
+            QTRY_COMPARE(m_calc->size(), size.expected);
+        }
+    }
+
     // The size of "integer part" does not follow the one of the result, and they never touch.
     void testIntegerPartStaysReadable()
     {
