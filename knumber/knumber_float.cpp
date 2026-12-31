@@ -284,35 +284,26 @@ KNumberBase *KNumberFloat::mod(KNumberBase *rhs)
 
 KNumberBase *KNumberFloat::bitwiseAnd(KNumberBase *rhs)
 {
-    auto const p = dynamic_cast<KNumberFloat *>(rhs);
-    const bool unknownBits = isHuge() || (p && p->isHuge());
+    Q_UNUSED(rhs);
     delete this;
-    if (unknownBits) {
-        return new KNumberError(KNumberError::Undefined);
-    }
-    return new KNumberInteger(0);
+    // NOTE: we don't support bitwise operations with non-integer operands
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberFloat::bitwiseXor(KNumberBase *rhs)
 {
-    auto const p = dynamic_cast<KNumberFloat *>(rhs);
-    const bool unknownBits = isHuge() || (p && p->isHuge());
+    Q_UNUSED(rhs);
     delete this;
-    if (unknownBits) {
-        return new KNumberError(KNumberError::Undefined);
-    }
-    return new KNumberInteger(0);
+    // NOTE: we don't support bitwise operations with non-integer operands
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberFloat::bitwiseOr(KNumberBase *rhs)
 {
-    auto const p = dynamic_cast<KNumberFloat *>(rhs);
-    const bool unknownBits = isHuge() || (p && p->isHuge());
+    Q_UNUSED(rhs);
     delete this;
-    if (unknownBits) {
-        return new KNumberError(KNumberError::Undefined);
-    }
-    return new KNumberInteger(0);
+    // NOTE: we don't support bitwise operations with non-integer operands
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberFloat::bitwiseShift(KNumberBase *rhs)

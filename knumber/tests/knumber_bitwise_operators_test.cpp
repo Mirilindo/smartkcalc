@@ -28,6 +28,9 @@ private Q_SLOTS:
     void testKNumberOr_data();
     void testKNumberOr();
 
+    void testNumbersWithoutBits_data();
+    void testNumbersWithoutBits();
+
     void testKNumberComplement_data();
     void testKNumberComplement();
 
@@ -133,6 +136,36 @@ void KNumberBitWiseOperatorsTest::testKNumberOr()
 
     QCOMPARE(result.type(), expectedResultType);
     QCOMPARE(result.toQString(precision), expectedResultToQString);
+}
+
+void KNumberBitWiseOperatorsTest::testNumbersWithoutBits_data()
+{
+    QTest::addColumn<KNumber>("number");
+
+    QTest::newRow("fraction") << KNumber(QStringLiteral("5/2"));
+    QTest::newRow("negative fraction") << KNumber(QStringLiteral("-5/2"));
+    QTest::newRow("float") << KNumber(2.5);
+    QTest::newRow("complex") << KNumber(QStringLiteral("2+1i"));
+}
+
+// They all gave 0, which looks like a result.
+void KNumberBitWiseOperatorsTest::testNumbersWithoutBits()
+{
+    QFETCH(KNumber, number);
+
+    for (const KNumber &other : {KNumber(2), number}) {
+        QCOMPARE((number & other).type(), KNumber::TypeError);
+        QCOMPARE((number | other).type(), KNumber::TypeError);
+        QCOMPARE((number ^ other).type(), KNumber::TypeError);
+        QCOMPARE((other & number).type(), KNumber::TypeError);
+        QCOMPARE((other | number).type(), KNumber::TypeError);
+        QCOMPARE((other ^ number).type(), KNumber::TypeError);
+    }
+
+    // Twice 5/2 is whole again.
+    if (number.type() != KNumber::TypeComplex) {
+        QCOMPARE((number + number) & KNumber(7), number < KNumber::Zero ? KNumber(3) : KNumber(5));
+    }
 }
 
 void KNumberBitWiseOperatorsTest::testKNumberComplement_data()

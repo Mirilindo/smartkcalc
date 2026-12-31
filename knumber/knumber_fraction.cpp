@@ -294,7 +294,7 @@ KNumberBase *KNumberFraction::bitwiseAnd(KNumberBase *rhs)
     Q_UNUSED(rhs);
     delete this;
     // NOTE: we don't support bitwise operations with non-integer operands
-    return new KNumberInteger(0);
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberFraction::bitwiseXor(KNumberBase *rhs)
@@ -302,7 +302,7 @@ KNumberBase *KNumberFraction::bitwiseXor(KNumberBase *rhs)
     Q_UNUSED(rhs);
     delete this;
     // NOTE: we don't support bitwise operations with non-integer operands
-    return new KNumberInteger(0);
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberFraction::bitwiseOr(KNumberBase *rhs)
@@ -310,7 +310,7 @@ KNumberBase *KNumberFraction::bitwiseOr(KNumberBase *rhs)
     Q_UNUSED(rhs);
     delete this;
     // NOTE: we don't support bitwise operations with non-integer operands
-    return new KNumberInteger(0);
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberFraction::bitwiseShift(KNumberBase *rhs)

@@ -927,6 +927,31 @@ private Q_SLOTS:
     }
 
     // Cmp 1 was 1.84467440737e+19 in decimal, where 5 - 7, the same 64 bits, is -2.
+    void testBitwiseKeysNeedIntegers()
+    {
+        const auto press = [this](const QStringList &names) {
+            for (const QString &name : names) {
+                m_calc->findChild<QAbstractButton *>(QS("pb") + name)->click();
+            }
+        };
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+
+        const struct {
+            QString key, whole;
+        } keys[] = {{QS("AND"), QS("2")}, {QS("OR"), QS("7")}, {QS("XOR"), QS("5")}};
+        for (const auto &k : keys) {
+            press({QS("AllClear"), QS("2"), QS("Period"), QS("5"), k.key, QS("2")});
+            QCOMPARE(display->text(), QString()); // no 0 while typing either
+            press({QS("Equal")});
+            QCOMPARE(display->text(), QS("Math error"));
+
+            press({QS("AllClear"), QS("6"), k.key, QS("3"), QS("Equal")});
+            QCOMPARE(display->text(), k.whole);
+        }
+    }
+
     void testComplementHasASignInDecimal()
     {
         const auto key = [this](const QString &name) {

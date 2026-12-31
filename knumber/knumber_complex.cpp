@@ -300,21 +300,24 @@ KNumberBase *KNumberComplex::bitwiseAnd(KNumberBase *rhs)
 {
     Q_UNUSED(rhs);
     delete this;
-    return new KNumberInteger(0);
+    // NOTE: we don't support bitwise operations with non-integer operands
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberComplex::bitwiseXor(KNumberBase *rhs)
 {
     Q_UNUSED(rhs);
     delete this;
-    return new KNumberInteger(0);
+    // NOTE: we don't support bitwise operations with non-integer operands
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberComplex::bitwiseOr(KNumberBase *rhs)
 {
     Q_UNUSED(rhs);
     delete this;
-    return new KNumberInteger(0);
+    // NOTE: we don't support bitwise operations with non-integer operands
+    return new KNumberError(KNumberError::Undefined);
 }
 
 KNumberBase *KNumberComplex::bitwiseShift(KNumberBase *rhs)
