@@ -1074,6 +1074,57 @@ private Q_SLOTS:
         QCOMPARE(m_calc->findChild<QLineEdit *>(QS("input_display"))->text(), QS("6"));
     }
 
+    // The text of the display was stored, with its groups of digits: "Syntax error" once recalled.
+    void testConstantsKeepTheirValue_data()
+    {
+        QTest::addColumn<QString>("before"); // in C1
+        QTest::addColumn<QString>("steps");
+        QTest::addColumn<QString>("stored");
+        QTest::addColumn<QString>("line"); // once recalled
+        QTest::addColumn<QString>("result"); // of the line and the last steps
+        const QString store = QS(" Shift C1 AllClear C1");
+        QTest::newRow("exact") << QS("0") << QS("9 8 Division 5 7") + store + QS(" | Multiplication 3") << QS("1.719298245614035087719") << QS("1,71929824561")
+                               << QS("5,15789473684");
+        QTest::newRow("number alone") << QS("0") << QS("1 2 3 4 5 Period 5") + store + QS(" | Plus 1") << QS("12345.5") << QS("12 345,5") << QS("12346,5");
+        QTest::newRow("negative") << QS("0") << QS("5 Minus 8") + store + QS(" | Square") << QS("-3") << QS("-3") << QS("9");
+        QTest::newRow("complex") << QS("0") << QS("1 Plus 2 I Shift C1 AllClear 2 Multiplication C1 |") << QS("1+2i") << QS("2×(1+2i)") << QS("2+4i");
+        // What is no number leaves the constant as it was.
+        QTest::newRow("after an error") << QS("7") << QS("1 Division 0 Equal") + store + QS(" | Plus 1") << QS("7") << QS("7") << QS("8");
+        QTest::newRow("unfinished") << QS("7") << QS("5 Plus") + store + QS(" | Plus 1") << QS("7") << QS("7") << QS("8");
+        QTest::newRow("malformed") << QS("7+)") << QS("C1") + store + QS(" |") << QS("7+)") << QS("7+)") << QString();
+        QTest::newRow("no number") << QS("Math error") << QS("5 Equal AllClear C1") + store + QS(" |") << QS("Math error") << QS("Math error") << QString();
+        // From the settings, or from versions 1.0 and 1.1.
+        QTest::newRow("expression") << QS("2π") << QS("C1 | Multiplication 3") << QS("2π") << QS("2π") << QS("18,8495559215");
+        QTest::newRow("with groups") << QS("1.719\u202f298\u202f245\u202f61") << QS("C1 | Multiplication 3") << QS("1.719\u202f298\u202f245\u202f61")
+                                     << QS("1,71929824561") << QS("5,15789473683");
+    }
+
+    void testConstantsKeepTheirValue()
+    {
+        QFETCH(QString, before);
+        QFETCH(QString, steps);
+        QFETCH(QString, stored);
+        QFETCH(QString, line);
+        QFETCH(QString, result);
+        const auto restore = qScopeGuard([]() {
+            KCalcSettings::setValueConstant(0, QS("0"));
+        });
+        KCalcSettings::setValueConstant(0, before);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        const QStringList names = QS("AllClear ").append(steps).split(QLatin1Char(' '));
+        for (const QString &name : names) {
+            if (name == QLatin1Char('|')) {
+                QCOMPARE(KCalcSettings::valueConstant(0), stored);
+                QCOMPARE(m_calc->findChild<QLineEdit *>(QS("input_display"))->text(), line);
+                continue;
+            }
+            auto *const key = m_calc->findChild<QAbstractButton *>(QS("pb") + name);
+            QVERIFY2(key, qPrintable(name));
+            key->click();
+        }
+        QCOMPARE(m_calc->findChild<KCalcDisplay *>()->text().remove(QChar(0x202f)), result);
+    }
+
     // Simple mode hides Shift: it must not come back pressed but without effect.
     void testShiftIsOffAfterSimpleMode()
     {

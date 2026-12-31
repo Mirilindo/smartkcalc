@@ -2025,14 +2025,35 @@ void KCalculator::slotConstclicked(int button)
             // set the display to the configured value of constant button
             // internally, we deal with C locale style numbers, we need to convert
             QString val = btn->constant();
+            val.remove(KCalcNumberFormatter::SiGroupSeparator); // stored along with the number by versions 1.0 and 1.1
             val.replace(QLatin1Char('.'), KNumber::decimalSeparator());
-            this->insertToInputDisplay(val);
+            const KNumber value(val);
+            const QString shown = value.toQString(KCalcSettings::precision());
+            if (value.type() == KNumber::TypeError || (value.type() != KNumber::TypeComplex && value >= KNumber::Zero && KNumber(shown) == value)) {
+                this->insertToInputDisplay(val);
+            } else {
+                input_display->insertExactNumber(shown, value); // as MR does: with all its digits, and taken as a whole
+            }
 
         } else {
             pbShift->setChecked(false);
 
+            if (m_parsingFailure) {
+                handleParsingError();
+                return;
+            }
+            if (m_calculationFailure) {
+                handleCalculationError();
+                return;
+            }
+            updateDisplay(UpdateFromCore);
+
+            // The number, not its text on the display, which is rounded and has its digits in groups.
+            const KNumber value = calc_display->getAmount();
+            const int storedDigits = KCalcSettings::precision() + 10;
+
             // internally, we deal with C locale style numbers, we need to convert
-            QString val = calc_display->text();
+            QString val = value.toQString(storedDigits);
             val.replace(KNumber::decimalSeparator(), QLatin1String("."));
             KCalcSettings::setValueConstant(button, val);
 
