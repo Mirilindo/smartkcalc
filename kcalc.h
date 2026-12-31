@@ -158,8 +158,8 @@ private:
     void continueFromResult();
     QString signedText(const KNumber &whole) const;
     void showResult(const KNumber &amount, const QString &origin);
-    void showCut(bool isCut);
-    bool m_resultIsCut = false; // the one that = keeps on display
+    QString resultNote() const;
+    QString m_resultNote; // the one that = keeps on display
     void showStatResult(const QString &label);
     void enableReciprocalKey();
 

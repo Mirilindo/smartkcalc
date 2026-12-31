@@ -44,9 +44,10 @@ KCalcNumeralSystemLabel::KCalcNumeralSystemLabel(QWidget *parent)
     updateAlignment();
 }
 
-void KCalcNumeralSystemLabel::setNumber(quint64 number, KCalcNumberBase base)
+void KCalcNumeralSystemLabel::setNumber(quint64 number, KCalcNumberBase base, bool isOver64Bits)
 {
     number_ = number;
+    m_isOver64Bits = isOver64Bits;
     number_base_ = base;
 
     updateLabel();
@@ -55,7 +56,8 @@ void KCalcNumeralSystemLabel::setNumber(quint64 number, KCalcNumberBase base)
 void KCalcNumeralSystemLabel::updateLabel()
 {
     QString num_str = QString::number(number_, number_base_).toUpper();
-    m_textLabel->setText(KCalcNumberFormatter::formatNumber(num_str, number_base_));
+    num_str = KCalcNumberFormatter::formatNumber(num_str, number_base_);
+    m_textLabel->setText(m_isOver64Bits ? QStringLiteral("…") + num_str : num_str);
     m_textLabel->setAccessibleName(m_textLabel->fullText());
 
     m_numeralSystemLabel->setText(QStringLiteral("<sub><b>%1</b></sub>").arg(number_base_));
@@ -107,13 +109,14 @@ KCalcNumeralSystemView::KCalcNumeralSystemView(QWidget *parent)
     updateLabels();
 }
 
-void KCalcNumeralSystemView::setNumber(quint64 number, KCalcNumberBase base)
+void KCalcNumeralSystemView::setNumber(quint64 number, KCalcNumberBase base, bool isOver64Bits)
 {
-    if (m_number == number && m_base == base) {
+    if (m_number == number && m_base == base && m_isOver64Bits == isOver64Bits) {
         return;
     }
 
     m_number = number;
+    m_isOver64Bits = isOver64Bits;
     m_base = base;
 
     updateLabels();
@@ -141,24 +144,24 @@ void KCalcNumeralSystemView::updateLabels()
     const quint64 number = m_number.value_or(0); // hidden then, but it still gives the row its height
     switch (m_base) {
     case NbHex:
-        m_label1->setNumber(number, NbDecimal);
-        m_label2->setNumber(number, NbOctal);
-        m_label3->setNumber(number, NbBinary);
+        m_label1->setNumber(number, NbDecimal, m_isOver64Bits);
+        m_label2->setNumber(number, NbOctal, m_isOver64Bits);
+        m_label3->setNumber(number, NbBinary, m_isOver64Bits);
         break;
     case NbOctal:
-        m_label1->setNumber(number, NbHex);
-        m_label2->setNumber(number, NbDecimal);
-        m_label3->setNumber(number, NbBinary);
+        m_label1->setNumber(number, NbHex, m_isOver64Bits);
+        m_label2->setNumber(number, NbDecimal, m_isOver64Bits);
+        m_label3->setNumber(number, NbBinary, m_isOver64Bits);
         break;
     case NbBinary:
-        m_label1->setNumber(number, NbHex);
-        m_label2->setNumber(number, NbDecimal);
-        m_label3->setNumber(number, NbOctal);
+        m_label1->setNumber(number, NbHex, m_isOver64Bits);
+        m_label2->setNumber(number, NbDecimal, m_isOver64Bits);
+        m_label3->setNumber(number, NbOctal, m_isOver64Bits);
         break;
     default: // NbDecimal
-        m_label1->setNumber(number, NbHex);
-        m_label2->setNumber(number, NbOctal);
-        m_label3->setNumber(number, NbBinary);
+        m_label1->setNumber(number, NbHex, m_isOver64Bits);
+        m_label2->setNumber(number, NbOctal, m_isOver64Bits);
+        m_label3->setNumber(number, NbBinary, m_isOver64Bits);
         break;
     }
 

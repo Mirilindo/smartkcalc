@@ -61,6 +61,9 @@ public:
     QString text() const;
     void updateDisplay();
     void setStatusText(int i, const QString &text);
+    // Outside decimal the display has 64 bits. Larger numbers only keep their last ones there.
+    KNumber last64Bits(const KNumber &number) const;
+    bool isOver64Bits() const; // whether the number on display had more
     QString statusText(int i) const;
     QRect statusRect() const; // of the first status text
     QSize sizeHint() const override;
@@ -116,6 +119,7 @@ private:
     QString m_text;
     bool m_usingTempSettings;
     bool m_beep;
+    bool m_isOver64Bits = false;
     bool m_twosComplement;
     KCalcNumberBase m_numBase;
 

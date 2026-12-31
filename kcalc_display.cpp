@@ -299,33 +299,46 @@ QString KCalcDisplay::getAmountQString(bool addPreffix /*= true*/) const
     return amountQString;
 }
 
+KNumber KCalcDisplay::last64Bits(const KNumber &number) const
+{
+    const KNumber integer = number.integerPart();
+    const KNumber limit = KNumber(2).pow(KNumber(64));
+    const bool isNegative = integer < KNumber::Zero;
+    if (integer.abs() < limit && !(integer < -KNumber(2).pow(KNumber(63)))) {
+        return integer;
+    }
+    // Without two's complement, a negative number is a sign and its 64 bits.
+    return m_twosComplement || !isNegative ? integer % limit : -(integer.abs() % limit);
+}
+
+bool KCalcDisplay::isOver64Bits() const
+{
+    return m_isOver64Bits;
+}
+
 bool KCalcDisplay::setAmount(const KNumber &newAmount)
 {
     QString displayStr;
 
     if ((m_numBase != NbDecimal) && (newAmount.type() != KNumber::TypeError)) {
-        m_displayAmount = newAmount.integerPart();
+        const KNumber integer = newAmount.integerPart();
+        m_displayAmount = last64Bits(integer);
+        m_isOver64Bits = !(m_displayAmount == integer);
 
         if (m_twosComplement) {
             // treat number as 64-bit unsigned
             const quint64 tmpWorkaround = m_displayAmount.toUint64();
             displayStr = QString::number(tmpWorkaround, m_numBase).toUpper();
         } else {
-            // QString::number treats non-decimal as unsigned
-            qint64 tmpWorkaround = m_displayAmount.toInt64();
-            const bool neg = tmpWorkaround < 0;
-            if (neg) {
-                tmpWorkaround = qAbs(tmpWorkaround);
-            }
-
-            displayStr = QString::number(tmpWorkaround, m_numBase).toUpper();
-            if (neg) {
+            displayStr = QString::number(m_displayAmount.abs().toUint64(), m_numBase).toUpper();
+            if (m_displayAmount < KNumber::Zero) {
                 displayStr.prepend(QLocale().negativeSign());
             }
         }
     } else {
         // numBase == NbDecimal || newAmount.type() == KNumber::TypeError
         m_displayAmount = newAmount;
+        m_isOver64Bits = false;
         m_lastDecimalAmount = m_displayAmount.toQString(KCalcSettings::precision(), m_fixedPrecision);
         if (KCalcSettings::forceScientificNotation() && newAmount.type() != KNumber::TypeError && m_displayAmount.toInt64() != 0
             && !m_lastDecimalAmount.contains(QLatin1String("e"))) {

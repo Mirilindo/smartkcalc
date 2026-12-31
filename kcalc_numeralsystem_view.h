@@ -22,7 +22,7 @@ class KCalcNumeralSystemLabel : public QWidget
 public:
     explicit KCalcNumeralSystemLabel(QWidget *parent = nullptr);
 
-    void setNumber(quint64 number, KCalcNumberBase base);
+    void setNumber(quint64 number, KCalcNumberBase base, bool isOver64Bits);
 
     void updateLabel();
 
@@ -35,6 +35,7 @@ private:
     KSqueezedTextLabel *m_textLabel;
     QLabel *m_numeralSystemLabel;
     quint64 number_;
+    bool m_isOver64Bits = false; // only the end of the number
     KCalcNumberBase number_base_ = NbDecimal;
 };
 
@@ -46,7 +47,7 @@ class KCalcNumeralSystemView : public QWidget
 public:
     explicit KCalcNumeralSystemView(QWidget *parent = nullptr);
 
-    void setNumber(quint64 number, KCalcNumberBase base);
+    void setNumber(quint64 number, KCalcNumberBase base, bool isOver64Bits);
     void clearNumber();
     void changeSettings();
 
@@ -58,6 +59,7 @@ private:
     KCalcNumeralSystemLabel *m_label3 = nullptr;
 
     std::optional<quint64> m_number;
+    bool m_isOver64Bits = false;
     KCalcNumberBase m_base = NbDecimal;
 };
 

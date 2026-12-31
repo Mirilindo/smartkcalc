@@ -11,6 +11,7 @@
 */
 
 #include "../kcalc.h"
+#include "../kcalc_bitset.h"
 #include "../kcalc_input_display.h"
 #include "../kcalc_settings.h"
 
@@ -731,6 +732,134 @@ private Q_SLOTS:
             m_calc->windowHandle()->resize(size.given);
             QTRY_COMPARE(m_calc->size(), size.expected);
         }
+    }
+
+    // A result of more than 64 bits was 0 outside decimal. It is now its last 64 bits, and the
+    // display tells it.
+    void testLast64Bits_data()
+    {
+        QTest::addColumn<QString>("base");
+        QTest::addColumn<bool>("twosComplement");
+        QTest::addColumn<QString>("expression");
+        QTest::addColumn<QString>("result");
+        QTest::addColumn<QString>("note");
+        const QString hex = QS("hexButton");
+        const QString over = QS("last 64 bits");
+        const QString max = QS("FFFFFFFFFFFFFFFF");
+        QTest::newRow("largest") << hex << true << max + QS("+0") << max << QString();
+        QTest::newRow("largest + 1") << hex << true << max + QS("+1") << QS("0") << over;
+        QTest::newRow("largest + 2") << hex << true << max + QS("+2") << QS("1") << over;
+        QTest::newRow("largest × 2") << hex << true << max + QS("×2") << QS("FFFFFFFFFFFFFFFE") << over;
+        QTest::newRow("power") << hex << true << QS("2^40+5") << QS("5") << over;
+        QTest::newRow("factorial") << hex << true << QS("15!") << QS("C5077D36B8C40000") << over;
+        QTest::newRow("smallest") << hex << true << QS("0-8000000000000000") << QS("8000000000000000") << QString();
+        QTest::newRow("smallest - 1") << hex << true << QS("0-8000000000000001") << QS("7FFFFFFFFFFFFFFF") << over;
+        QTest::newRow("octal") << QS("octButton") << true << QS("2^100+3") << QS("3") << over;
+        QTest::newRow("binary") << QS("binButton") << true << QS("10^1000000+1") << QS("1") << over;
+        QTest::newRow("with a fraction") << hex << true << QS("5÷2+") + max << QS("1") << QS("integer part, last 64 bits");
+        QTest::newRow("on the way only") << hex << true << max + QS("+2-2") << max << QString();
+        QTest::newRow("negative") << hex << true << QS("5-7") << QS("FFFFFFFFFFFFFFFE") << QString();
+        QTest::newRow("decimal") << QS("decButton") << true << QS("2^64+5") << QS("1,84467440737e+19") << QString();
+        // Without two's complement: a sign, then 64 bits. This was 0 from 8000000000000000 on.
+        QTest::newRow("sign, largest") << hex << false << max + QS("+0") << max << QString();
+        QTest::newRow("sign, largest + 2") << hex << false << max + QS("+2") << QS("1") << over;
+        QTest::newRow("sign, negative") << hex << false << QS("5-7") << QS("-2") << QString();
+        QTest::newRow("sign, smallest") << hex << false << QS("0-") + max << QS("-") + max << QString();
+        QTest::newRow("sign, smallest - 2") << hex << false << QS("0-") + max + QS("-2") << QS("-1") << over;
+    }
+
+    void testLast64Bits()
+    {
+        QFETCH(const QString, base);
+        QFETCH(const bool, twosComplement);
+        QFETCH(const QString, expression);
+        QFETCH(const QString, result);
+        QFETCH(const QString, note);
+        const bool before = KCalcSettings::twosComplement();
+        const auto restore = qScopeGuard([this, before] {
+            KCalcSettings::setTwosComplement(before);
+            QMetaObject::invokeMethod(m_calc.get(), "updateSettings");
+        });
+        KCalcSettings::setTwosComplement(twosComplement);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "updateSettings"));
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        auto *const history = m_calc->findChild<QTextEdit *>(QS("calc_history"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        m_calc->findChild<QAbstractButton *>(base)->click();
+        input->insert(expression);
+        // the same while typing and after =
+        for (int i = 0; i < 2; ++i) {
+            QCOMPARE(display->text().remove(QLatin1Char(' ')).replace(QChar(0x2212), QLatin1Char('-')), result);
+            QCOMPARE(display->statusText(0), note);
+            m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+            if (i == 0) {
+                const QString line = history->toPlainText().section(QLatin1Char('\n'), 0, 0);
+                QVERIFY2(note.isEmpty() ? !line.contains(QLatin1Char('(')) : line.endsWith(QS(" (%1)").arg(note)), qPrintable(line));
+            }
+        }
+        // It is about this result only: gone in the decimal modes, and with the next key.
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QCOMPARE(display->statusText(0), QString());
+    }
+
+    // What goes on after = is what was on display.
+    void testLast64BitsAreCarriedOver()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click("hexButton");
+        input->insert(QS("FFFFFFFFFFFFFFFF+4"));
+        click("pbEqual");
+        click("pbPlus");
+        QCOMPARE(input->text(), QS("3+"));
+        click("pb2");
+        QCOMPARE(display->text(), QS("5"));
+        QCOMPARE(display->statusText(0), QString());
+    }
+
+    // The other bases, and the bits, show the same 64 bits. In decimal the display has the whole
+    // number, so that the small values tell by themselves that they have only the end of it.
+    void testLast64BitsInTheOtherBases()
+    {
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const bits = m_calc->findChild<KCalcBitset *>(QS("mBitset"));
+        const auto values = [this] {
+            QStringList list;
+            for (const QLabel *label : m_calc->findChildren<QLabel *>()) {
+                if (label->parentWidget()->inherits("KCalcNumeralSystemLabel") && label->isVisible() && !label->text().startsWith(QLatin1Char('<'))) {
+                    list << label->text();
+                }
+            }
+            return list.join(QLatin1Char('|'));
+        };
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+        input->insert(QS("2^64+5"));
+        QCOMPARE(values(), QS("…5|…5|…101"));
+        QCOMPARE(bits->getValue(), 5);
+        input->setText(QS("2+3")); // the same bits, but all of them
+        QCOMPARE(values(), QS("5|5|101"));
+        input->clear();
+        input->insert(QS("1÷0"));
+        QVERIFY2(!values().contains(QChar(0x2026)), qPrintable(values()));
+
+        input->clear();
+        m_calc->findChild<QAbstractButton *>(QS("hexButton"))->click();
+        input->insert(QS("FFFFFFFFFFFFFFFF+6"));
+        QCOMPARE(values(), QS("5|5|101"));
+        QCOMPARE(bits->getValue(), 5);
+
+        // Too large in hexadecimal, but not once read in decimal.
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        input->setText(QS("9999999999999999×100"));
+        QCOMPARE(display->statusText(0), QS("last 64 bits"));
+        m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+        QCOMPARE(display->statusText(0), QString());
     }
 
     // The size of "integer part" does not follow the one of the result, and they never touch.

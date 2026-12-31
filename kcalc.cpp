@@ -1697,18 +1697,25 @@ void KCalculator::slotEqualclicked()
 void KCalculator::showResult(const KNumber &amount, const QString &origin)
 {
     calc_display->setAmount(amount);
-    showCut(m_resultIsCut);
+    calc_display->setStatusText(0, m_resultNote);
     input_display->showExpression(origin);
     m_resultShown = true;
 }
 
 //------------------------------------------------------------------------------
-// Name: showCut
-// Desc: outside decimal, tells that a fraction was dropped: 7÷2 is 3 "integer part"
+// Name: resultNote
+// Desc: outside decimal, tells what is left of the result: 7÷2 is 3 "integer part"
 //------------------------------------------------------------------------------
-void KCalculator::showCut(bool isCut)
+QString KCalculator::resultNote() const
 {
-    calc_display->setStatusText(0, isCut ? i18nc("Shown next to a result, when a fraction was dropped to get it", "integer part") : QString());
+    QStringList notes;
+    if (m_core.isCut()) {
+        notes << i18nc("Shown next to a result, when a fraction was dropped to get it", "integer part");
+    }
+    if (calc_display->isOver64Bits()) {
+        notes << i18nc("Shown next to a result, when it has more bits than the display", "last 64 bits");
+    }
+    return notes.join(QStringLiteral(", "));
 }
 
 //------------------------------------------------------------------------------
@@ -1726,7 +1733,7 @@ std::optional<KNumber> KCalculator::chainResult()
     } else {
         commitResult();
         const KNumber amount = calc_display->getAmount();
-        m_resultIsCut = m_core.isCut(); // the line starts over from the result
+        m_resultNote = calc_display->statusText(0); // the line starts over from the result
         continueFromResult();
         return amount;
     }
@@ -2393,7 +2400,8 @@ void KCalculator::slotSetNumeralMode()
 //------------------------------------------------------------------------------
 void KCalculator::slotBaseModeAmountChanged(const KNumber &number)
 {
-    numeralSystemView->setNumber(number.toUint64(), KCalcNumberBase(m_baseMode));
+    const KNumber shown = calc_display->last64Bits(number);
+    numeralSystemView->setNumber(shown.toUint64(), KCalcNumberBase(m_baseMode), !(shown == number.integerPart()));
 }
 
 //------------------------------------------------------------------------------
@@ -2650,7 +2658,7 @@ void KCalculator::slotBitsetChanged(qint64 value)
 //------------------------------------------------------------------------------
 void KCalculator::slotUpdateBitset(const KNumber &nr)
 {
-    mBitset->setValue(nr.toUint64());
+    mBitset->setValue(calc_display->last64Bits(nr).toUint64());
 }
 
 //------------------------------------------------------------------------------
@@ -2687,9 +2695,6 @@ void KCalculator::updateSettings()
 
 void KCalculator::updateDisplay(UpdateFlags flags)
 {
-    if (flags) { // or what is on display stays
-        showCut((flags & UpdateFromCore) && m_core.isCut());
-    }
     if (flags & UpdateFromCore) {
         calc_display->updateFromCore(m_core);
     } else if (flags & UpdateMathError) {
@@ -2702,7 +2707,9 @@ void KCalculator::updateDisplay(UpdateFlags flags)
         slotClearResult();
     } else {
         calc_display->update();
+        return; // what is on display stays
     }
+    calc_display->setStatusText(0, flags & UpdateFromCore ? resultNote() : QString());
 }
 
 //------------------------------------------------------------------------------
@@ -2830,7 +2837,8 @@ void KCalculator::commitResult(bool toHistory /*=true*/)
         QString result = calc_display->getAmountQString();
 
         calc_history->addToHistory(input + QStringLiteral("="), false);
-        calc_history->addResultToHistory(result);
+        const QString note = calc_display->statusText(0);
+        calc_history->addResultToHistory(note.isEmpty() ? result : result + QStringLiteral(" (%1)").arg(note));
     }
 }
 
