@@ -138,6 +138,9 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
                 m_tokenKNumber += match.captured();
             }
             index += match.captured().size();
+            if (base == 10 && !match.captured(4).isEmpty() && index < buffer.size() && (buffer.at(index) == commaStr || buffer.at(index) == pointStr)) {
+                return KCalcToken::TokenCode::InvalidToken; // 5e2.5 is not 5e2 times .5
+            }
             return KCalcToken::TokenCode::Knumber;
         } else {
             return KCalcToken::TokenCode::InvalidToken;

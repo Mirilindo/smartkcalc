@@ -112,6 +112,57 @@ void KCalcInputDisplay::insertToken(const QString &token, Group group)
 }
 
 //------------------------------------------------------------------------------
+// Name: insertExponent
+// Desc: writes the power of ten as a part of the number just typed, 5e3, so that 1÷5e3 divides
+//       by 5000. What is not a typed number cannot take an "e", it is multiplied: (2+3)×10^3.
+//       So is a result whose value has more digits than its text.
+//------------------------------------------------------------------------------
+void KCalcInputDisplay::insertExponent()
+{
+    if (m_overwrite || m_hardOverwrite) {
+        this->clear();
+        m_overwrite = false;
+        m_hardOverwrite = false;
+    }
+    const int cursor = hasSelectedText() ? selectionStart() : cursorPosition();
+    const QString before = KCalcNumberFormatter::stripGrouping(text().first(cursor));
+
+    static const QRegularExpression unfinished(QStringLiteral("\\d[eE][+-]?$"));
+    static const QRegularExpression number(QStringLiteral("[\\d.,]$"));
+    static const QRegularExpression exponent(QStringLiteral("\\d[eE][+-]?\\d+$"));
+    static const QRegularExpression value(QStringLiteral("[\\d.,\\p{L}∞₀)²³¹%‰!‼]$")); // an operator is not one
+
+    const bool hasMoreDigits = std::any_of(m_exactNumbers.cbegin(), m_exactNumbers.cend(), [&before](const KCalcExactNumber &exact) {
+        const QString digits =
+            before.mid(exact.start).replace(QLatin1Char(','), KNumber::decimalSeparator()).replace(QLatin1Char('.'), KNumber::decimalSeparator());
+        return exact.end == before.length() && !(KNumber(digits) == exact.value);
+    });
+    if (before.contains(unfinished)) {
+        return; // already there
+    }
+    if (before.contains(number) && !before.contains(exponent) && !hasMoreDigits) {
+        m_exponentLine = before + QStringLiteral("e"); // first: the line is read as soon as it changes
+        insertToken(QStringLiteral("e"));
+    } else if (before.contains(value)) {
+        insertToken(QStringLiteral("×10^"), Group::Complex);
+    } else {
+        m_exponentLine = before + QStringLiteral("1e");
+        insertToken(QStringLiteral("1e"));
+    }
+}
+
+//------------------------------------------------------------------------------
+// Name: hasUnfinishedExponent
+// Desc: whether the exponent key still waits for its digits: 5e would be 5 times the constant e
+//------------------------------------------------------------------------------
+bool KCalcInputDisplay::hasUnfinishedExponent() const
+{
+    static const QRegularExpression digits(QStringLiteral("^[+-]?\\d"));
+    const QString line = KCalcNumberFormatter::stripGrouping(text());
+    return !m_exponentLine.isEmpty() && !line.mid(m_exponentLine.length()).contains(digits);
+}
+
+//------------------------------------------------------------------------------
 // Name: insertExactNumber
 // Desc: like insertToken(), for a number that has more digits than its text. The line remembers
 //       its value for as long as these digits are left alone.
@@ -221,6 +272,9 @@ void KCalcInputDisplay::trackExactNumbers()
         }
     }
     m_trackedText = raw;
+    if (!raw.startsWith(m_exponentLine)) {
+        m_exponentLine.clear();
+    }
 
     if (m_insertedNumber.isEmpty() || m_numberBase != 10) {
         return;

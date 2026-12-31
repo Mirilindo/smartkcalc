@@ -1098,6 +1098,83 @@ private Q_SLOTS:
         QCOMPARE(shown, expected);
     }
 
+    // x·10ʸ wrote a sign read as "times 10 to the power": 1÷5⏨3 was (1÷5)×1000. The number is now
+    // written as one, 5e3. The values were computed apart. See https://bugs.kde.org/show_bug.cgi?id=528034.
+    void testExponentKeyMakesOneNumber_data()
+    {
+        QTest::addColumn<QString>("steps"); // as in testResultsKeepTheirValue()
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        const QString thin = QChar(0x2009);
+        QTest::newRow("divided by") << QS("1 Division 5 EE 3") << QS("1÷5e3") << QS("0,0002");
+        QTest::newRow("both sides") << QS("3 EE 8 Division 3 EE 8") << QS("3e8÷3e8") << QS("1");
+        QTest::newRow("negative exponent") << QS("1 Division 5 EE Minus 3") << QS("1÷5e-3") << QS("200");
+        QTest::newRow("positive exponent") << QS("1 Division 5 EE Plus 3") << QS("1÷5e+3") << QS("0,0002");
+        QTest::newRow("square") << QS("3 EE 8 Square") << QS("3e8²") << QS("9e+16");
+        QTest::newRow("cube") << QS("2 EE 3 Shift Square") << QS("2e3³") << QS("8000000000");
+        QTest::newRow("reciprocal") << QS("5 EE 3 Reci") << QS("5e3⁻¹") << QS("0,0002");
+        QTest::newRow("percent") << QS("'200+' 1 EE 1 Percent") << QS("200+1e1%") << QS("220");
+        QTest::newRow("power") << QS("2 EE 3 Power 2") << QS("2e3^2") << QS("4000000");
+        QTest::newRow("in a power") << QS("2 Power 3 EE 1") << QS("2^3e1") << QS("1073741824");
+        QTest::newRow("modulo") << QS("'17' Mod 1 EE 1") << QS("17") + thin + QS("mod") + thin + QS("1e1") << QS("7");
+        QTest::newRow("decimals") << QS("1 Division '2,5' EE 3") << QS("1÷2,5e3") << QS("0,0004");
+        QTest::newRow("grouped digits") << QS("'12345' EE 3") << QS("12 345e3") << QS("12345000");
+        // With nothing to multiply, it is a power of ten.
+        QTest::newRow("empty line") << QS("EE 3 Plus 1") << QS("1e3+1") << QS("1001");
+        QTest::newRow("after an operator") << QS("1 Division EE 3") << QS("1÷1e3") << QS("0,001");
+        QTest::newRow("after a root sign") << QS("8 Shift Power EE 0") << QS("8⌄1e0") << QS("8");
+        QTest::newRow("after modulo") << QS("'17' Mod EE 1") << QS("17") + thin + QS("mod") + thin + QS("1e1") << QS("7");
+        QTest::newRow("in a function") << QS("Log EE 3 ParenClose") << QS("log(1e3)") << QS("3");
+        // Only a number can be written with an "e".
+        QTest::newRow("parentheses") << QS("'(2+3)' EE 3") << QS("(2+3)×10^3") << QS("5000");
+        QTest::newRow("after a square") << QS("3 Square EE 3") << QS("3²×10^3") << QS("9000");
+        QTest::newRow("after an exponent") << QS("5 EE 3 EE 2") << QS("5e3×10^2") << QS("500000");
+        QTest::newRow("after i") << QS("2 I EE 3") << QS("2i×10^3") << QS("2000i");
+        QTest::newRow("after π") << QS("'π' EE 3") << QS("π×10^3") << QS("3141,59265359");
+        // A result keeps its value, see testResultsKeepTheirValue().
+        QTest::newRow("result") << QS("'2+3' Equal EE 3 Square") << QS("5e3²") << QS("25000000");
+        QTest::newRow("result with a comma") << QS("'5÷2' Equal EE 3") << QS("2,5e3") << QS("2500");
+        QTest::newRow("rounded result") << QS("'1÷3' Equal EE 3 Multiplication 3") << QS("0,333333333333×10^3×3") << QS("1000");
+        QTest::newRow("typed after a rounded result") << QS("'1÷3' Equal Multiplication 5 EE 3") << QS("0,333333333333×5e3") << QS("1666,66666667");
+        QTest::newRow("complex result") << QS("'1+2×i' Equal EE 3") << QS("(1+2i)×10^3") << QS("1000+2000i");
+        QTest::newRow("memory") << QS("5 MemStore AllClear 1 Division MemRecall EE 3") << QS("1÷5e3") << QS("0,0002");
+        QTest::newRow("after storing") << QS("5 MemStore EE 3") << QS("1e3") << QS("1000"); // the line starts over
+        QTest::newRow("after an error") << QS("'1÷0' Equal Backspace 5 EE 3") << QS("1÷5e3") << QS("0,0002");
+        // Until the exponent is there, it is no number; "5e" would be 5 times the constant e.
+        QTest::newRow("pressed twice") << QS("5 EE EE 3") << QS("5e3") << QS("5000");
+        QTest::newRow("pressed after the sign") << QS("5 EE Minus EE 3") << QS("5e-3") << QS("0,005");
+        QTest::newRow("no exponent") << QS("5 EE") << QS("5e") << QS("Malformed expression");
+        QTest::newRow("no exponent, empty line") << QS("EE") << QS("1e") << QS("Malformed expression");
+        QTest::newRow("no exponent, sign") << QS("5 EE Minus") << QS("5e-") << QS("Malformed expression");
+        QTest::newRow("parenthesis as exponent") << QS("5 EE '(2+1)'") << QS("5e(2+1)") << QS("Malformed expression");
+        QTest::newRow("corrected") << QS("5 EE Backspace Multiplication 3") << QS("5×3") << QS("15");
+        QTest::newRow("the constant e") << QS("5 EE AllClear '5e'") << QS("5e") << QS("13,5914091423");
+        QTest::newRow("exponent with a comma") << QS("5 EE 2 Period 5") << QS("5e2,5") << QS("Syntax error");
+        // The other key keeps its own sign.
+        QTest::newRow("10 to the power of x") << QS("1 Division 2 Shift Log 3") << QS("1÷2⏨3") << QS("500");
+    }
+
+    void testExponentKeyMakesOneNumber()
+    {
+        testResultsAreTakenAsAWhole(); // the same steps and checks
+    }
+
+    void testExponentKeyWhereTheCursorIs()
+    {
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const key = m_calc->findChild<QAbstractButton *>(QS("pbEE"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        input->insert(QS("1÷53+(2)"));
+        input->setCursorPosition(3);
+        key->click();
+        QCOMPARE(input->text(), QS("1÷5e3+(2)"));
+        input->clear();
+        input->insert(QS("1÷(2)3"));
+        input->setSelection(2, 3);
+        key->click();
+        QCOMPARE(input->text(), QS("1÷1e3"));
+    }
+
     // Written with its sign in the other bases as well, see testMemoryIsRecalledInTheCurrentBase().
     void testNegativeMemoryIsTakenAsAWholeInHex()
     {

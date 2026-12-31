@@ -1150,7 +1150,7 @@ void KCalculator::slotAngleSelected(QAbstractButton *button, bool checked)
 //------------------------------------------------------------------------------
 void KCalculator::slotEEclicked()
 {
-    this->insertToInputDisplay(KCalcToken::TokenCode::Exp10);
+    input_display->insertExponent();
 }
 
 //------------------------------------------------------------------------------
@@ -2769,6 +2769,14 @@ int KCalculator::commitInput()
 
     m_ParsingResult = m_parser.stringToTokenQueue(rawInput, m_baseMode, m_tokenQueue, m_inputErrorIndex, input_display->exactNumbers());
     m_inputErrorIndex = toTextIndex(m_inputErrorIndex);
+    if (input_display->hasUnfinishedExponent()) {
+        m_ParsingResult = KCalcParser::ParsingResult::Success;
+        m_parsingFailure = false;
+        m_calculationResultCode = CalcEngine::ResultCode::MissingRightUnaryArg;
+        m_calculationFailure = true;
+        m_inputErrorIndex = input_display->cursorPosition();
+        return -1;
+    }
 
     if (m_ParsingResult == KCalcParser::ParsingResult::Empty || m_ParsingResult == KCalcParser::ParsingResult::InvalidToken) {
         m_parsingFailure = true;

@@ -341,6 +341,9 @@ void KCalcParserCoreTest::testParserError_data()
     QTest::newRow("parsing error test 1") << QS("1+s2") << 2;
     QTest::newRow("parsing error test 2") << QS("126d") << 3;
     QTest::newRow("parsing error test 3") << QS("1+1+1+1+1+m") << 10;
+    // The exponent is a whole number: 5e2.5 was read as 5e2 times .5.
+    QTest::newRow("exponent with a decimal point") << QS("1+5e2.5") << 5;
+    QTest::newRow("exponent with a decimal comma") << QS("1+5e2,5") << 5;
 }
 
 void KCalcParserCoreTest::testParserError()

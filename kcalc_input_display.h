@@ -30,6 +30,8 @@ public:
     };
 
     void insertToken(const QString &token, Group group = Group::Nothing);
+    void insertExponent();
+    bool hasUnfinishedExponent() const;
     void insertTokenNumeric(const QString &token);
     void insertTokenFunction(const QString &token);
     void insertExactNumber(const QString &number, const KNumber &value);
@@ -79,5 +81,6 @@ private:
         bool isComplex;
     };
     QList<Value> m_values;
+    QString m_exponentLine; // up to the "e" of the exponent key, see insertExponent()
     QString m_expression; // drawn in place of the text, see showExpression()
 };
