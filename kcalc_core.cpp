@@ -428,16 +428,7 @@ int CalcEngine::insertPercentageTokenInStack()
                && m_tokenStack.at(m_tokenStack.size() - 2).isBinaryFunction()) {
         KCalcToken::TokenCode binaryToken = m_tokenStack.at(m_tokenStack.size() - 2).getTokenCode();
         if (binaryToken == KCalcToken::TokenCode::Plus || binaryToken == KCalcToken::TokenCode::Minus) {
-            // recover tokens
-            KCalcToken percentage = m_tokenStack.last();
-            m_tokenStack.pop_back();
-            KCalcToken operation = m_tokenStack.last();
-            m_tokenStack.pop_back();
-            // reduce stack
-            reduceStack();
-            // //insert tokens
-            m_tokenStack.push_back(operation);
-            m_tokenStack.push_back(percentage);
+            // A+B% becomes A+B×A%. Everything before the sign is already calculated, up to the parenthesis.
             m_tokenStack.push_back(m_multiplicationToken);
             m_tokenStack.push_back(m_tokenStack.at(m_tokenStack.size() - 4));
         } else {

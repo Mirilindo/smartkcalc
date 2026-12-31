@@ -101,6 +101,20 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("percentage of a negative number") << QS("-200+10%") << 10 << QS("-220");
     QTest::newRow("percentage of 0") << QS("0-50%") << 10 << QS("0");
     QTest::newRow("percentage of a sum of 0") << QS("-5+5+50%") << 10 << QS("0");
+    // The percentage is of what comes before it in the same parentheses: 8-25% is 6 here too.
+    QTest::newRow("percentage, minus parentheses") << QS("10-(8-25%)") << 10 << QS("4");
+    QTest::newRow("percentage, minus parentheses, plus") << QS("100-(50+10%)") << 10 << QS("45");
+    QTest::newRow("percentage, minus parentheses, not closed") << QS("10-(8-25%") << 10 << QS("4");
+    QTest::newRow("percentage, minus parentheses, sum") << QS("10-(6+2-25%)") << 10 << QS("4");
+    QTest::newRow("percentage, minus parentheses, twice") << QS("10-(8-25%-50%)") << 10 << QS("7");
+    QTest::newRow("percentage, minus parentheses, negative") << QS("10-(-8-25%)") << 10 << QS("16");
+    QTest::newRow("percentage, sign and parentheses") << QS("-(200+10%)") << 10 << QS("-220");
+    QTest::newRow("percentage, plus parentheses") << QS("10+(200+10%)") << 10 << QS("230");
+    QTest::newRow("percentage, times parentheses, more") << QS("2×(8-25%-1)") << 10 << QS("10");
+    QTest::newRow("percentage, parentheses in parentheses") << QS("5-(3-(8-25%))") << 10 << QS("8");
+    QTest::newRow("percentage of parentheses") << QS("20-(8-25%)%") << 10 << QS("94/5");
+    QTest::newRow("percentage, in a root") << QS("5×√(100-19%)×2") << 10 << QS("90");
+    QTest::newRow("percentage, after OR") << QS("3|8-25%") << 10 << QS("7");
 
     QTest::newRow("inverse test 1") << QS("10⁻¹") << 10 << QS("1/10");
     QTest::newRow("inverse test 2") << QS("10⁻¹⁻¹") << 10 << QS("10");
