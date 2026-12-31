@@ -32,6 +32,11 @@ public:
     ResultCode calculate(const QQueue<KCalcToken> &tokenBuffer, int &errorIndex); // returs 0 on success
     KNumber getResult();
 
+    // Outside decimal the display has no fraction, so there is none in the calculation either:
+    // every step keeps its integer part, 7÷2×2 is 3×2. See isCut().
+    void setIntegersOnly(bool flag);
+    bool isCut() const; // whether the last calculation dropped a fraction
+
     KNumber lastOutput(bool &error) const;
 
     void statClearAll();
@@ -58,6 +63,12 @@ private:
     int insertBinaryFunctionTokenInStack(const KCalcToken &token);
     int insertKNumberTokenInStack(const KCalcToken &token);
     int insertPercentageTokenInStack();
+
+    KNumber evaluate(const KCalcToken &function, const KNumber &arg);
+    KNumber evaluate(const KCalcToken &function, const KNumber &left, const KNumber &right);
+    KNumber cut(const KNumber &number);
+    bool m_integersOnly = false;
+    bool m_isCut = false;
 
     void printStacks();
     bool m_errorGlobal;

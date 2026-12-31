@@ -27,6 +27,9 @@ private Q_SLOTS:
     void testParserCoreNumeralSystem_data();
     void testParserCoreNumeralSystem();
 
+    void testIntegersOnly_data();
+    void testIntegersOnly();
+
     void testParserError_data();
     void testParserError();
 
@@ -330,6 +333,70 @@ void KCalcParserCoreTest::testParserCoreNumeralSystem()
     QCOMPARE(coreResult, expectedResult);
 
     parser.setNumeralMode(false);
+}
+
+// Outside decimal: every step keeps its integer part, and isCut() tells when that dropped something.
+void KCalcParserCoreTest::testIntegersOnly_data()
+{
+    QTest::addColumn<QString>("input");
+    QTest::addColumn<QString>("expectedResult");
+    QTest::addColumn<bool>("expectedCut");
+
+    QTest::newRow("division") << QS("7÷2") << QS("3") << true;
+    QTest::newRow("exact division") << QS("8÷2") << QS("4") << false;
+    QTest::newRow("negative division") << QS("(0-7)÷2") << QS("-3") << true;
+    QTest::newRow("division, multiplication") << QS("7÷2×2") << QS("6") << true;
+    QTest::newRow("multiplication, division") << QS("7×2÷2") << QS("7") << false;
+    QTest::newRow("two divisions") << QS("5÷2+5÷2") << QS("4") << true;
+    QTest::newRow("minus a division") << QS("9-7÷2") << QS("6") << true;
+    QTest::newRow("minus a division, plus") << QS("9-7÷2+1") << QS("7") << true;
+    QTest::newRow("times minus a division") << QS("3×-7÷2") << QS("-10") << true;
+    QTest::newRow("times parentheses") << QS("2×(7÷2)") << QS("6") << true;
+    QTest::newRow("divided by parentheses") << QS("8÷(5÷2)") << QS("4") << true;
+    QTest::newRow("and") << QS("7÷2&1") << QS("1") << true;
+    QTest::newRow("left shift") << QS("7÷2<<1") << QS("6") << true;
+    QTest::newRow("factorial") << QS("(7÷2)!") << QS("6") << true;
+    QTest::newRow("square root, square") << QS("√(2)²") << QS("1") << true;
+    QTest::newRow("square root, times") << QS("√2×2") << QS("2") << true;
+    QTest::newRow("root of a root") << QS("√√(80)") << QS("2") << true; // 8, then 2
+    QTest::newRow("exact square root") << QS("√(144)") << QS("12") << false;
+    QTest::newRow("cube root of a sum") << QS("∛(20+7)") << QS("3") << false;
+    QTest::newRow("exact cube root, negative") << QS("∛(0-27)") << QS("-3") << false;
+    QTest::newRow("square root of a negative, square") << QS("√(0-2)²") << QS("-2") << false;
+    QTest::newRow("cube root, square") << QS("∛5²") << QS("1") << true;
+    QTest::newRow("reciprocal, times") << QS("9×5⁻¹") << QS("0") << true;
+    QTest::newRow("reciprocal, minus") << QS("2⁻¹-5") << QS("-5") << true;
+    QTest::newRow("square root, division") << QS("√5÷7×7") << QS("0") << true;
+    QTest::newRow("negative power") << QS("2^-1") << QS("0") << true;
+    // A percentage is only a step of the calculation it is in.
+    QTest::newRow("plus percent") << QS("200+10%") << QS("220") << false;
+    QTest::newRow("minus percent") << QS("200-50%") << QS("100") << false;
+    QTest::newRow("times percent") << QS("200×50%") << QS("100") << false;
+    QTest::newRow("divided by percent") << QS("100÷50%") << QS("200") << false;
+    QTest::newRow("plus percent, cut") << QS("5+10%") << QS("5") << true;
+    QTest::newRow("minus percent, cut") << QS("7-50%") << QS("4") << true; // 7-3, as 7-7÷2
+    QTest::newRow("percent alone") << QS("50%") << QS("0") << true;
+    QTest::newRow("a number with decimals") << QS("3.5×2") << QS("6") << true;
+    QTest::newRow("after a cut") << QS("1+1") << QS("2") << false;
+}
+
+void KCalcParserCoreTest::testIntegersOnly()
+{
+    QFETCH(QString, input);
+    QFETCH(QString, expectedResult);
+    QFETCH(bool, expectedCut);
+
+    int errorIndex;
+    QCOMPARE_NE(parser.stringToTokenQueue(input, 10, token_Queue_, errorIndex), KCalcParser::ParsingResult::InvalidToken);
+    core.setIntegersOnly(true);
+    const CalcEngine::ResultCode calculation_result = core.calculate(token_Queue_, errorIndex);
+    core.setIntegersOnly(false);
+    QCOMPARE(calculation_result, CalcEngine::ResultCode::Success);
+    QCOMPARE(core.getResult().toQString(), expectedResult);
+    QCOMPARE(core.isCut(), expectedCut);
+
+    core.calculate(token_Queue_, errorIndex); // in decimal, nothing is ever dropped
+    QVERIFY(!core.isCut());
 }
 
 void KCalcParserCoreTest::testParserError_data()

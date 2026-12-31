@@ -61,6 +61,8 @@ public:
     QString text() const;
     void updateDisplay();
     void setStatusText(int i, const QString &text);
+    QString statusText(int i) const;
+    QRect statusRect() const; // of the first status text
     QSize sizeHint() const override;
 
     void changeSettings();
@@ -97,6 +99,8 @@ private:
     void initStyleOption(QStyleOptionFrame *option) const override;
     void setUnformattedText(const QString &string);
     void updateFont();
+    qreal normalPointSize() const; // of the result, when it is short enough
+    QFont statusFont() const;
     QRect resultRect() const; // what is left to the result above the value in the other bases
     int textMargin() const;
 

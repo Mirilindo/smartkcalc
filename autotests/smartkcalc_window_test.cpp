@@ -577,6 +577,105 @@ private Q_SLOTS:
         }
     }
 
+    // Outside decimal 7÷2 showed 3, but went on as 3.5: 7÷2×2 was 7, and 5÷2+5÷2 was 5. What is on
+    // display is now what is calculated with, and the display tells when a fraction was dropped.
+    void testOnlyIntegersOutsideDecimal()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        const QString cut = QS("integer part");
+        const struct {
+            const char *base;
+            QString line, result;
+            bool isCut;
+        } cases[] = {
+            {"hexButton", QS("7÷2"), QS("3"), true},
+            {"hexButton", QS("7÷2×2"), QS("6"), true},
+            {"hexButton", QS("8÷2"), QS("4"), false},
+            {"hexButton", QS("5÷2+5÷2"), QS("4"), true},
+            {"hexButton", QS("∛(1B)"), QS("3"), false},
+            {"hexButton", QS("1B0829⌄6"), QS("B"), false}, // computed as slightly more
+            {"hexButton", QS("8000000000000000⌄3F"), QS("2"), false},
+            {"hexButton", QS("8000000000000001⌄3F"), QS("2"), true},
+            {"hexButton", QS("FFFFFFFFFFFFFFFF÷2"), QS("7FFFFFFFFFFFFFFF"), true},
+            {"octButton", QS("7÷2×2"), QS("6"), true},
+            {"binButton", QS("111÷10×10"), QS("110"), true},
+            {"binButton", QS("1÷10-1"), QString(64, QLatin1Char('1')), true},
+            {"decButton", QS("7÷2×2"), QS("7"), false},
+            {"decButton", QS("7÷2"), QS("3,5"), false},
+        };
+        for (const auto &c : cases) {
+            click("pbAllClear");
+            click(c.base);
+            input->insert(c.line);
+            // the same while typing and after =
+            for (int i = 0; i < 2; ++i) {
+                QCOMPARE(display->text().remove(QLatin1Char(' ')), c.result);
+                QCOMPARE(display->statusText(0), c.isCut ? cut : QString());
+                click("pbEqual");
+            }
+        }
+
+        // It goes with the result it is about.
+        click("hexButton");
+        for (const char *const next : {"pbClear", "pbAllClear", "pbPlus", "pb5"}) {
+            click("pbAllClear");
+            input->insert(QS("7÷2"));
+            click("pbEqual");
+            QCOMPARE(display->statusText(0), cut);
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "updateSettings")); // the result stays
+            QCOMPARE(display->statusText(0), cut);
+            click(next);
+            QCOMPARE(display->statusText(0), QString());
+        }
+        click("pbAllClear");
+        input->insert(QS("7÷2"));
+        click("decButton");
+        QCOMPARE(display->text(), QS("3,5"));
+        QCOMPARE(display->statusText(0), QString());
+
+        // Nor is it left from a calculation that had it before.
+        click("hexButton");
+        QCOMPARE(display->statusText(0), cut);
+        input->insert(QS("÷0")); // Math error
+        click("pbEqual");
+        QCOMPARE(display->statusText(0), QString());
+    }
+
+    // The size of "integer part" does not follow the one of the result, and they never touch.
+    void testIntegerPartStaysReadable()
+    {
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        m_calc->findChild<QAbstractButton *>(QS("binButton"))->click();
+        for (const QSize &size : {m_calc->minimumSize(), QSize(560, 700), QSize(950, 1000)}) {
+            m_calc->resize(size.expandedTo(m_calc->minimumSize()));
+            input->clear();
+            input->insert(QS("11÷10"));
+            QTest::qWait(20);
+            const QRect place = display->statusRect();
+            const auto drawn = [display, place] {
+                return display->grab().toImage().copy(place);
+            };
+            const QImage expected = drawn();
+            QVERIFY(place.height() > 5 && display->contentsRect().contains(place));
+            for (int digits = 2; digits <= 64; ++digits) {
+                input->clear();
+                input->insert(QString(digits, QLatin1Char('1')) + QS("÷10"));
+                QCOMPARE(display->statusText(0), QS("integer part"));
+                QCOMPARE(display->statusRect(), place);
+                QVERIFY2(drawn() == expected, qPrintable(QString::number(digits)));
+            }
+            input->clear();
+            QVERIFY(drawn() != expected);
+        }
+    }
+
     // Cmp 1 was 1.84467440737e+19 in decimal, where 5 - 7, the same 64 bits, is -2.
     void testComplementHasASignInDecimal()
     {
@@ -826,8 +925,7 @@ private Q_SLOTS:
         QTest::newRow("cos, large angle") << science << rad << 12 << QS("cos(71067+675,115)") << QS("0,761506156174");
         QTest::newRow("tan, large angle") << science << rad << 12 << QS("tan(320,138×27,645×(449,325+99981))") << QS("-20,4396083158");
         QTest::newRow("30 digits") << science << rad << 30 << QS("ln(1,0001)") << QS("9,99950003333083353331666809511e-05");
-        // These bases drop what follows the decimal separator: just below 5 shows as 4.
-        QTest::newRow("square of a root, hex") << numeral << hex << 12 << QS("√(5)²") << QS("5");
+        // These bases drop what follows the decimal separator: just below B would show as A.
         QTest::newRow("sixth root, hex") << numeral << hex << 12 << QS("1B0829⌄6") << QS("B");
     }
 

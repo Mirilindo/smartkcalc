@@ -386,13 +386,17 @@ void KCalcDisplay::setFont(const QFont &font)
     updateFont();
 }
 
+qreal KCalcDisplay::normalPointSize() const
+{
+    // constants arbitrarily chosen, adjust/increase if scaling issues arise
+    return qMax(double(baseFont().pointSize()), qMin(resultRect().height() / 2.66, resultRect().width() / 14.55));
+}
+
 void KCalcDisplay::updateFont()
 {
     // Make a working copy of the font
     QFont newFont(baseFont());
-    // Calculate ideal font size
-    // constants arbitrarily chosen, adjust/increase if scaling issues arise
-    newFont.setPointSizeF(qMax(double(baseFont().pointSize()), qMin(resultRect().height() / 2.66, resultRect().width() / 14.55)));
+    newFont.setPointSizeF(normalPointSize());
 
     // An error message is longer than most results. Decided here, for every new size of the font.
     if (m_usingTempSettings) {
@@ -461,6 +465,11 @@ void KCalcDisplay::setStatusText(int i, const QString &text)
     update();
 }
 
+QString KCalcDisplay::statusText(int i) const
+{
+    return i < NumStatusText ? m_strStatus[i] : QString();
+}
+
 void KCalcDisplay::updateDisplay()
 {
     QString txt = m_text;
@@ -508,22 +517,38 @@ void KCalcDisplay::paintEvent(QPaintEvent *)
     QRect cr = resultRect();
     cr.adjust(textMargin() * 2, 0, -textMargin() * 2, 0); // provide a margin
 
+    // A long result can reach the status text: it is drawn a bit lower.
     const int align = QStyle::visualAlignment(layoutDirection(), Qt::AlignRight | Qt::AlignVCenter);
+    const QFontMetrics metrics(font(), this);
+    const QRect line = QStyle::alignedRect(Qt::LeftToRight, Qt::Alignment(align), QSize(metrics.horizontalAdvance(m_text), metrics.height()), cr);
+    const QRect digits = metrics.tightBoundingRect(m_text).translated(line.left(), line.top() + metrics.ascent());
+    const QRect status = statusRect();
+    if (!m_strStatus[0].isEmpty() && status.adjusted(-2, -2, 2, 2).intersects(digits)) {
+        cr.setTop(status.bottom() + 1);
+    }
     painter.drawText(cr, align | Qt::TextSingleLine, m_text);
 
-    // draw the status texts using half of the normal
-    // font size but not smaller than 7pt
-    QFont fnt(font());
-    fnt.setPointSizeF(qMax((fnt.pointSize() / 2.0), 7.0));
-    painter.setFont(fnt);
-
-    QFontMetrics fm(fnt);
-    const uint w = fm.boundingRect(QStringLiteral("________")).width();
-    const uint h = fm.height();
-
+    painter.setFont(statusFont());
+    const QFontMetrics fm(statusFont());
+    const int w = fm.boundingRect(QStringLiteral("________")).width();
     for (int n = 0; n < NumStatusText; ++n) {
-        painter.drawText(5 + n * w, h, m_strStatus[n]);
+        painter.drawText(5 + n * w, fm.ascent() + 2, m_strStatus[n]);
     }
+}
+
+QFont KCalcDisplay::statusFont() const
+{
+    // Half of the normal size of the result, but not smaller than 7pt. It stays the same when a
+    // long result shrinks.
+    QFont statusFont(font());
+    statusFont.setPointSizeF(qMax(normalPointSize() / 2.0, 7.0));
+    return statusFont;
+}
+
+QRect KCalcDisplay::statusRect() const
+{
+    const QFontMetrics fm(statusFont());
+    return fm.tightBoundingRect(m_strStatus[0]).translated(5, fm.ascent() + 2);
 }
 
 int KCalcDisplay::textMargin() const

@@ -1691,8 +1691,18 @@ void KCalculator::slotEqualclicked()
 void KCalculator::showResult(const KNumber &amount, const QString &origin)
 {
     calc_display->setAmount(amount);
+    showCut(m_resultIsCut);
     input_display->showExpression(origin);
     m_resultShown = true;
+}
+
+//------------------------------------------------------------------------------
+// Name: showCut
+// Desc: outside decimal, tells that a fraction was dropped: 7÷2 is 3 "integer part"
+//------------------------------------------------------------------------------
+void KCalculator::showCut(bool isCut)
+{
+    calc_display->setStatusText(0, isCut ? i18nc("Shown next to a result, when a fraction was dropped to get it", "integer part") : QString());
 }
 
 //------------------------------------------------------------------------------
@@ -1710,6 +1720,7 @@ std::optional<KNumber> KCalculator::chainResult()
     } else {
         commitResult();
         const KNumber amount = calc_display->getAmount();
+        m_resultIsCut = m_core.isCut(); // the line starts over from the result
         continueFromResult();
         return amount;
     }
@@ -2668,6 +2679,9 @@ void KCalculator::updateSettings()
 
 void KCalculator::updateDisplay(UpdateFlags flags)
 {
+    if (flags) { // or what is on display stays
+        showCut((flags & UpdateFromCore) && m_core.isCut());
+    }
     if (flags & UpdateFromCore) {
         calc_display->updateFromCore(m_core);
     } else if (flags & UpdateMathError) {
@@ -2783,6 +2797,7 @@ int KCalculator::commitInput()
         return -1;
     } else {
         m_parsingFailure = false;
+        m_core.setIntegersOnly(m_baseMode != 10);
         m_calculationResultCode = m_core.calculate(m_tokenQueue, m_calculationErrorTokenIndex);
         if (m_calculationResultCode != CalcEngine::ResultCode::Success) {
             m_inputErrorIndex = toTextIndex(m_tokenQueue.at(m_calculationErrorTokenIndex).getStringIndex());

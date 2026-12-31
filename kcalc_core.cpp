@@ -105,6 +105,7 @@ void CalcEngine::reset()
 CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuffer, int &errorIndex)
 {
     m_tokenStack.clear();
+    m_isCut = false;
     int tokenIndex = 0;
     int bufferSize = tokenBuffer.size();
     qCDebug(KCALC_LOG) << "Token buffer size: " << bufferSize;
@@ -129,7 +130,7 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
             if (tokenCode == KCalcToken::TokenCode::Ans) {
                 insertKNumberTokenInStack(KCalcToken(m_bufferResult));
             } else {
-                insertKNumberTokenInStack(tokenBuffer.at(tokenIndex));
+                insertKNumberTokenInStack(KCalcToken(cut(tokenBuffer.at(tokenIndex).getKNumber())));
             }
             tokenIndex++;
             break;
@@ -161,7 +162,7 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
                 while (m_tokenStack.at(m_tokenStack.size() - 2).isRightUnaryFunction()) {
                     tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 2);
                     tokenFirstArg = &m_tokenStack.last();
-                    KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber());
+                    KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber());
                     m_tokenStack.pop_back();
                     m_tokenStack.pop_back();
                     insertKNumberTokenInStack(KCalcToken(result));
@@ -177,7 +178,7 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
 
             tokenFunction = &tokenBuffer.at(tokenIndex);
             tokenFirstArg = &m_tokenStack.last();
-            result = tokenFunction->evaluate(tokenFirstArg->getKNumber());
+            result = evaluate(*tokenFunction, tokenFirstArg->getKNumber());
             m_tokenStack.pop_back();
             insertKNumberTokenInStack(KCalcToken(result));
             tokenIndex++;
@@ -316,7 +317,7 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
         m_tokenStack.clear();
         return ResultCode::SyntaxError;
     } else {
-        m_bufferResult = m_tokenStack.last().getKNumber();
+        m_bufferResult = cut(m_tokenStack.last().getKNumber());
         m_tokenStack.clear();
     }
 
@@ -324,6 +325,50 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
 
     m_errorGlobal = false;
     return ResultCode::Success;
+}
+
+void CalcEngine::setIntegersOnly(bool flag)
+{
+    m_integersOnly = flag;
+}
+
+bool CalcEngine::isCut() const
+{
+    return m_isCut;
+}
+
+KNumber CalcEngine::evaluate(const KCalcToken &function, const KNumber &arg)
+{
+    const KNumber result = function.evaluate(arg);
+    // 200+10% multiplies by the 10% first: what is cut is the result of that.
+    return function.getTokenCode() == KCalcToken::TokenCode::Percentage ? result : cut(result);
+}
+
+KNumber CalcEngine::evaluate(const KCalcToken &function, const KNumber &left, const KNumber &right)
+{
+    return cut(function.evaluate(left, right));
+}
+
+//------------------------------------------------------------------------------
+// Name: cut
+// Desc: the integer part, see setIntegersOnly()
+//------------------------------------------------------------------------------
+KNumber CalcEngine::cut(const KNumber &number)
+{
+    if (!m_integersOnly || (number.type() != KNumber::TypeFloat && number.type() != KNumber::TypeFraction)) {
+        return number;
+    }
+    if (number.type() == KNumber::TypeFloat) {
+        // A root can be a hair off the integer it stands for: nothing is dropped then. With 64
+        // bits, the other roots are further away than this.
+        const KNumber half = KNumber::One / KNumber(2);
+        const KNumber nearest = (number < KNumber::Zero ? number - half : number + half).integerPart();
+        if ((number - nearest).abs() < KNumber::One / KNumber(10).pow(KNumber(21))) {
+            return nearest;
+        }
+    }
+    m_isCut = true;
+    return number.integerPart();
 }
 
 int CalcEngine::insertKNumberTokenInStack(const KCalcToken &token)
@@ -350,7 +395,7 @@ int CalcEngine::insertKNumberTokenInStack(const KCalcToken &token)
         while (m_tokenStack.last().isRightUnaryFunction()) {
             tokenFunction = &m_tokenStack.last();
             tokenFirstArg = &tokenToInsert;
-            KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber());
+            KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber());
             m_tokenStack.pop_back();
             tokenToInsert = KCalcToken(result);
 
@@ -419,7 +464,7 @@ int CalcEngine::insertBinaryFunctionTokenInStack(const KCalcToken &token)
     if (m_tokenStack.at(m_tokenStack.size() - 2).isRightUnaryFunction() && m_tokenStack.last().isKNumber()) {
         tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 2);
         tokenFirstArg = &m_tokenStack.last();
-        KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber());
+        KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber());
         m_tokenStack.pop_back();
         m_tokenStack.pop_back();
         insertKNumberTokenInStack(KCalcToken(result));
@@ -441,7 +486,7 @@ int CalcEngine::insertBinaryFunctionTokenInStack(const KCalcToken &token)
             tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 2);
             tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 3);
             tokenSecondArg = &m_tokenStack.at(m_tokenStack.size() - 1);
-            KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
+            KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
             m_tokenStack.pop_back();
             m_tokenStack.pop_back();
             m_tokenStack.last().updateToken(result);
@@ -494,7 +539,7 @@ int CalcEngine::reduceStack(bool toParentheses /*= true*/)
         if (m_tokenStack.last().isKNumber() && m_tokenStack.at(m_tokenStack.size() - 2).isRightUnaryFunction()) {
             tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 2);
             tokenFirstArg = &m_tokenStack.last();
-            KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber());
+            KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber());
             m_tokenStack.pop_back();
             m_tokenStack.pop_back();
             insertKNumberTokenInStack(KCalcToken(result));
@@ -505,7 +550,7 @@ int CalcEngine::reduceStack(bool toParentheses /*= true*/)
             // never executed
             tokenFunction = &m_tokenStack.last();
             tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 2);
-            KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber());
+            KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber());
             m_tokenStack.pop_back();
             m_tokenStack.last().updateToken(result);
             continue;
@@ -516,7 +561,7 @@ int CalcEngine::reduceStack(bool toParentheses /*= true*/)
                 tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 4);
                 tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 3);
 
-                KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber());
+                KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber());
 
                 m_tokenStack.removeAt(m_tokenStack.size() - 4);
                 m_tokenStack.replace(m_tokenStack.size() - 3, KCalcToken(result));
@@ -532,7 +577,7 @@ int CalcEngine::reduceStack(bool toParentheses /*= true*/)
                 tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 3);
                 tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 4);
                 tokenSecondArg = &m_tokenStack.at(m_tokenStack.size() - 1);
-                KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber(), -tokenSecondArg->getKNumber());
+                KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber(), -tokenSecondArg->getKNumber());
 
                 m_tokenStack.pop_back();
                 m_tokenStack.pop_back();
@@ -550,9 +595,9 @@ int CalcEngine::reduceStack(bool toParentheses /*= true*/)
                         tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 3);
                         KNumber result;
                         if (tokenFunction->isSecondArgInverted()) {
-                            result = tokenFunction->evaluate(tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
+                            result = evaluate(*tokenFunction, tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
                         } else {
-                            result = tokenFunction->evaluate(-tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
+                            result = evaluate(*tokenFunction, -tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
                         }
                         m_tokenStack.pop_back();
                         m_tokenStack.pop_back();
@@ -572,7 +617,7 @@ int CalcEngine::reduceStack(bool toParentheses /*= true*/)
                 tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 2);
                 tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 3);
 
-                KNumber result = tokenFunction->evaluate(tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
+                KNumber result = evaluate(*tokenFunction, tokenFirstArg->getKNumber(), tokenSecondArg->getKNumber());
 
                 m_tokenStack.pop_back();
                 m_tokenStack.pop_back();
