@@ -6,6 +6,7 @@
 #include "../kcalc_core.h"
 #include "../kcalc_parser.h"
 
+#include <QElapsedTimer>
 #include <QQueue>
 #include <QTest>
 
@@ -471,6 +472,21 @@ void KCalcParserCoreTest::testHugeNumbers_data()
     QTest::newRow("larger still") << QS("9^9^9^9") << error << false;
     QTest::newRow("larger still, by powers") << QS("(9^9^9)^9999") << error << false;
     QTest::newRow("typed, larger still") << QS("1e99999999999999") << error << false;
+
+    // All the digits of a factorial were calculated, whatever its size.
+    QTest::newRow("factorial") << QS("9999999!") << QS("1.20242340052e+65657052") << true;
+    QTest::newRow("large factorial") << QS("999999999!") << QS("9.90462657922e+8565705513") << true;
+    QTest::newRow("ratio of factorials") << QS("9999999!÷9999998!") << QS("9999999") << false;
+    QTest::newRow("largest exact factorial, modulo") << QS("1739683! mod 1739687") << QS("289948") << false;
+    QTest::newRow("smallest rounded factorial, modulo") << QS("1739684! mod 1739687") << error << false;
+    // These three were right, but took 7 seconds or more.
+    QTest::newRow("exponential") << QS("exp(99999)") << QS("1.03251374859e+43429") << false;
+    QTest::newRow("exponential, negative") << QS("exp(0-99999)") << QS("9.6851010591e-43430") << true;
+    QTest::newRow("power of decimals") << QS("2.718281828^999999") << QS("1.11566916267e+434294") << false;
+    QTest::newRow("largest exponential") << QS("exp(1000000000)") << QS("8.00298177066e+434294481") << true;
+    QTest::newRow("exponential, too large") << QS("exp(1000000001)") << error << false;
+    // A small one keeps more digits than are shown.
+    QTest::newRow("exponential, modulo") << QS("exp(100) mod 7") << QS("2.77374192242") << false;
 }
 
 void KCalcParserCoreTest::testHugeNumbers()
@@ -491,7 +507,10 @@ void KCalcParserCoreTest::testHugeNumbers()
     for (const int angle : {KCalcParser::Degrees, KCalcParser::Radians, KCalcParser::Gradians}) {
         parser.setTrigonometricMode(angle);
         QCOMPARE_NE(parser.stringToTokenQueue(input, 10, token_Queue_, errorIndex), KCalcParser::ParsingResult::InvalidToken);
+        QElapsedTimer timer;
+        timer.start();
         const CalcEngine::ResultCode code = core.calculate(token_Queue_, errorIndex);
+        QVERIFY2(timer.elapsed() < 4000, qPrintable(QS("%1 ms").arg(timer.elapsed())));
         QCOMPARE(code, expectedResult.isEmpty() ? CalcEngine::ResultCode::MathError : CalcEngine::ResultCode::Success);
         if (expectedResult.isEmpty() && !input.contains(QLatin1Char('('))) {
             break; // no angle in there

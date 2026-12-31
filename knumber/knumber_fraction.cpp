@@ -427,7 +427,7 @@ KNumberBase *KNumberFraction::pow(KNumberBase *rhs)
         mpz_pow_ui(den, den, mpz_get_ui(p->m_mpz));
         mpq_set_num(m_mpq, num);
         mpq_set_den(m_mpq, den);
-        mpq_canonicalize(m_mpq);
+        // Still in lowest terms: looking for a common divisor took most of the time.
         mpz_clear(num);
         mpz_clear(den);
 

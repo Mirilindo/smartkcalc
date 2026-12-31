@@ -626,6 +626,13 @@ KNumberBase *KNumberInteger::factorial()
         return new KNumberError(KNumberError::Undefined);
     }
 
+    // The margin is the one of isPowerHuge().
+    if (std::lgamma(mpz_get_d(m_mpz) + 1) / M_LN2 > KNumberFloat::largestIntegerBits + 64) {
+        auto f = new KNumberFloat(this);
+        delete this;
+        return f->factorial();
+    }
+
     mpz_fac_ui(m_mpz, mpz_get_ui(m_mpz));
     return this;
 }

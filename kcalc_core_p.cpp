@@ -463,6 +463,11 @@ KNumber CalcEngineP::exp(const KNumber &input)
         }
         return KNumber::NaN;
     }
+    // Euler() is a fraction of 100 digits: all the digits of exp(99999) took seconds, for a result
+    // that is rounded anyway.
+    if (input.type() == KNumber::TypeInteger && input.abs() > KNumber(1000) && input.abs() <= KNumber(1000000000)) {
+        return input.exp();
+    }
     return KNumber::Euler().pow(input);
 }
 
