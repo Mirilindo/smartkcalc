@@ -1315,6 +1315,9 @@ void KCalculator::slotSinclicked()
 void KCalculator::slotPlusMinusclicked()
 {
     this->input_display->slotClearOverwrite();
+    if (input_display->toggleNextSign()) {
+        return;
+    }
     this->input_display->home(false);
     this->insertToInputDisplay(KCalcToken::TokenCode::InvertSign);
     this->insertToInputDisplay(KCalcToken::TokenCode::OpeningParenthesis);

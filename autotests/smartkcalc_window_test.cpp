@@ -1588,6 +1588,98 @@ private Q_SLOTS:
         QCOMPARE(input->text(), QS("1÷1e3"));
     }
 
+    // The sign key put the whole line between –( and ), even one that still waited for a number:
+    // cos( ± 60 ) = read –(cos()60), which is -0.5. The values were computed apart.
+    void testSignKeyBeforeANumber_data()
+    {
+        QTest::addColumn<QString>("steps"); // as in testResultsKeepTheirValue()
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        const QString mod = QChar(0x2009) + QS("mod") + QChar(0x2009);
+        QTest::newRow("exp") << QS("Shift Ln PlusMinus 2 ParenClose") << QS("exp(-2)") << QS("0,135335283237");
+        QTest::newRow("cos") << QS("Cos PlusMinus 6 0 ParenClose") << QS("cos(-60)") << QS("0,5");
+        QTest::newRow("empty line") << QS("PlusMinus 3 Plus 5") << QS("-3+5") << QS("2");
+        QTest::newRow("times") << QS("5 Multiplication PlusMinus 3") << QS("5×-3") << QS("-15");
+        QTest::newRow("power") << QS("2 Power PlusMinus 3") << QS("2^-3") << QS("0,125");
+        QTest::newRow("modulo") << QS("1 7 Mod PlusMinus 5") << QS("17") + mod + QS("-5") << QS("2");
+        QTest::newRow("minus") << QS("5 Minus PlusMinus 3") << QS("5--3") << QS("8");
+        QTest::newRow("exponent") << QS("5 EE PlusMinus 3") << QS("5e-3") << QS("0,005");
+        QTest::newRow("after an error") << QS("5 Multiplication Equal PlusMinus 3") << QS("5×-3") << QS("-15");
+        QTest::newRow("exact result") << QS("1 Division 3 Equal Multiplication PlusMinus 3") << QS("0,333333333333×-3") << QS("-1");
+        // Pressed again, it takes its sign back, but not the operator before it.
+        QTest::newRow("twice") << QS("5 Multiplication PlusMinus PlusMinus 3") << QS("5×3") << QS("15");
+        QTest::newRow("minus, twice") << QS("5 Minus PlusMinus PlusMinus 3") << QS("5-3") << QS("2");
+        QTest::newRow("exponent, twice") << QS("5 EE PlusMinus PlusMinus 3") << QS("5e3") << QS("5000");
+        // The sign belongs to the number, as in testResultsAreTakenAsAWhole().
+        QTest::newRow("square") << QS("PlusMinus 3 Square") << QS("(-3)²") << QS("9");
+        QTest::newRow("grouped digits, square") << QS("PlusMinus 1 2 3 4 Square") << QS("(-1 234)²") << QS("1522756");
+        QTest::newRow("exponent, square") << QS("PlusMinus 5 EE PlusMinus 1 Square") << QS("(-5e-1)²") << QS("0,25");
+        QTest::newRow("constant, square") << QS("PlusMinus I Square") << QS("(-i)²") << QS("-1");
+        QTest::newRow("negative memory, square") << QS("'5-8' MemStore AllClear PlusMinus MemRecall Square") << QS("(--3)²") << QS("9");
+        QTest::newRow("percent") << QS("PlusMinus 5 0 Percent") << QS("(-50)%") << QS("-0,5");
+        QTest::newRow("then modulo") << QS("PlusMinus 7 Mod 3") << QS("(-7)") + mod + QS("3") << QS("2");
+        QTest::newRow("times, then modulo") << QS("PlusMinus 3 Multiplication 4 Mod 5") << QS("(-3)×4") + mod + QS("5") << QS("3");
+        QTest::newRow("minus key, square") << QS("PlusMinus 5 AllClear Minus 3 Square") << QS("-3²") << QS("-9");
+        QTest::newRow("parentheses, square") << QS("PlusMinus ParenOpen 2 Plus 3 ParenClose Square") << QS("-(2+3)²") << QS("-25");
+        // A complete line is taken as a whole.
+        QTest::newRow("sum") << QS("5 Minus 8 PlusMinus") << QS("3") << QS("3");
+        QTest::newRow("parentheses") << QS("ParenOpen 2 Plus 3 ParenClose PlusMinus") << QS("-5") << QS("-5");
+        QTest::newRow("after a square") << QS("5 Square PlusMinus") << QS("-25") << QS("-25");
+        QTest::newRow("after a percent") << QS("5 0 Percent PlusMinus") << QS("-0,5") << QS("-0,5");
+        QTest::newRow("after a factorial") << QS("5 Factorial PlusMinus") << QS("-120") << QS("-120");
+        QTest::newRow("after π") << QS("'π' PlusMinus") << QS("-3,14159265359") << QS("-3,14159265359");
+        QTest::newRow("after an exponent") << QS("5 EE 3 PlusMinus") << QS("-5 000") << QS("-5000");
+    }
+
+    void testSignKeyBeforeANumber()
+    {
+        QTest::mouseClick(m_calc->findChild<QWidget *>(QS("degRadio")), Qt::LeftButton); // kept from one test to the next
+        testResultsAreTakenAsAWhole(); // the same steps and checks
+    }
+
+    void testSignKeyWhereTheCursorIs()
+    {
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const key = m_calc->findChild<QAbstractButton *>(QS("pbPlusMinus"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        input->insert(QS("5×"));
+        input->setCursorPosition(1);
+        key->click();
+        QCOMPARE(input->text(), QS("–(5×)")); // not at the end: the whole line
+        input->clear();
+        input->insert(QS("(2+3) ")); // complete, in spite of the space
+        key->click();
+        QCOMPARE(input->text(), QS("-5"));
+        input->clear();
+        input->insert(QS("17 mod "));
+        key->click();
+        QCOMPARE(input->text(), QS("17 mod -"));
+        input->clear();
+        input->insert(QS("5"));
+        m_calc->findChild<QAbstractButton *>(QS("pbEE"))->click();
+        input->insert(QS("(2")); // no exponent any more: 5 times the constant e times 2
+        key->click();
+        QCOMPARE(input->text(), QS("-27,1828182846"));
+    }
+
+    void testSignKeyInHex()
+    {
+        const auto click = [this](const QString &names) {
+            for (const QString &name : names.split(QLatin1Char(' '))) {
+                m_calc->findChild<QAbstractButton *>(name)->click();
+            }
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click(QS("hexButton pb5 pbMultiplication pbPlusMinus pb3 pbEqual"));
+        QCOMPARE(m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text().remove(QLatin1Char(' ')), QS("FFFFFFFFFFFFFFF1"));
+        click(QS("pbAllClear pbPlusMinus pbF pbF pbSquare"));
+        QCOMPARE(input->text(), QS("(-FF)²"));
+        click(QS("pbAllClear pb5 pbE pbPlusMinus")); // a digit here, not an exponent
+        QCOMPARE(input->text(), QS("-5E"));
+        click(QS("pbAllClear decButton"));
+    }
+
     // Written with its sign in the other bases as well, see testMemoryIsRecalledInTheCurrentBase().
     void testNegativeMemoryIsTakenAsAWholeInHex()
     {

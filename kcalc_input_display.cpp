@@ -112,6 +112,16 @@ void KCalcInputDisplay::insertToken(const QString &token, Group group)
 }
 
 //------------------------------------------------------------------------------
+// Name: endsWithValue
+// Desc: rather than with an operator or an opening parenthesis, which wait for a number
+//------------------------------------------------------------------------------
+static bool endsWithValue(const QString &line)
+{
+    static const QRegularExpression value(QStringLiteral("[\\d.,\\p{L}∞₀)²³¹%‰!‼](?<!mod|div|nCm) *$"));
+    return line.contains(value);
+}
+
+//------------------------------------------------------------------------------
 // Name: insertExponent
 // Desc: writes the power of ten as a part of the number just typed, 5e3, so that 1÷5e3 divides
 //       by 5000. What is not a typed number cannot take an "e", it is multiplied: (2+3)×10^3.
@@ -130,7 +140,6 @@ void KCalcInputDisplay::insertExponent()
     static const QRegularExpression unfinished(QStringLiteral("\\d[eE][+-]?$"));
     static const QRegularExpression number(QStringLiteral("[\\d.,]$"));
     static const QRegularExpression exponent(QStringLiteral("\\d[eE][+-]?\\d+$"));
-    static const QRegularExpression value(QStringLiteral("[\\d.,\\p{L}∞₀)²³¹%‰!‼]$")); // an operator is not one
 
     const bool hasMoreDigits = std::any_of(m_exactNumbers.cbegin(), m_exactNumbers.cend(), [&before](const KCalcExactNumber &exact) {
         const QString digits =
@@ -143,7 +152,7 @@ void KCalcInputDisplay::insertExponent()
     if (before.contains(number) && !before.contains(exponent) && !hasMoreDigits) {
         m_exponentLine = before + QStringLiteral("e"); // first: the line is read as soon as it changes
         insertToken(QStringLiteral("e"));
-    } else if (before.contains(value)) {
+    } else if (endsWithValue(before)) {
         insertToken(QStringLiteral("×10^"), Group::Complex);
     } else {
         m_exponentLine = before + QStringLiteral("1e");
@@ -160,6 +169,30 @@ bool KCalcInputDisplay::hasUnfinishedExponent() const
     static const QRegularExpression digits(QStringLiteral("^[+-]?\\d"));
     const QString line = KCalcNumberFormatter::stripGrouping(text());
     return !m_exponentLine.isEmpty() && !line.mid(m_exponentLine.length()).contains(digits);
+}
+
+//------------------------------------------------------------------------------
+// Name: toggleNextSign
+// Desc: where the line waits for a number, as after "5×" or "exp(", writes its sign, or removes
+//       it again. Returns false if the line is complete: the sign key then applies to all of it.
+//------------------------------------------------------------------------------
+bool KCalcInputDisplay::toggleNextSign()
+{
+    const QString line = text();
+    const bool exponent = hasUnfinishedExponent() && (line.endsWith(QLatin1Char('e')) || line.endsWith(QLatin1String("e-")));
+    if (cursorPosition() != line.length() || (endsWithValue(line) && !exponent)) {
+        return false;
+    }
+    // In 5- the minus is an operator, in 5×- a sign.
+    if (line.endsWith(QLatin1Char('-')) && (exponent || !endsWithValue(line.chopped(1)))) {
+        backspace();
+        return true;
+    }
+    insertToken(QStringLiteral("-"));
+    if (!exponent) {
+        m_signLine = text();
+    }
+    return true;
 }
 
 //------------------------------------------------------------------------------
@@ -194,6 +227,12 @@ void KCalcInputDisplay::groupValues(Group group)
 {
     if (group == Group::Nothing || hasSelectedText()) {
         return;
+    }
+    // The sign key gives its sign to the number that follows, as it does to a result.
+    static const QRegularExpression number(QStringLiteral("^-?([\\d.,A-F ]+(e[+-]?\\d+)?|\\p{L}₀?)$"));
+    const QString before = text().first(cursorPosition());
+    if (!m_signLine.isEmpty() && before.startsWith(m_signLine) && before.sliced(m_signLine.length()).contains(number)) {
+        m_values.append({int(m_signLine.length()) - 1, before, false});
     }
     const QList<Value> values = m_values; // it changes along with the text
     for (auto value = values.crbegin(); value != values.crend(); ++value) {
@@ -246,6 +285,9 @@ void KCalcInputDisplay::trackExactNumbers()
     m_values.removeIf([line = text()](const Value &value) {
         return !line.startsWith(value.line);
     });
+    if (!text().startsWith(m_signLine)) {
+        m_signLine.clear();
+    }
 
     QList<int> rawToText;
     const QString raw = KCalcNumberFormatter::stripGrouping(text(), &rawToText);
