@@ -113,7 +113,6 @@ private:
     static const inline QString dotStr = QStringLiteral("⋅");
     static const inline QString asteriskStr = QStringLiteral("*");
     static const inline QString percentageStr = QStringLiteral("%");
-    static const inline QString permilleStr = QStringLiteral("‰");
 
     static const inline QString binomialStr = QStringLiteral("nCm");
     static const inline QString moduloStr = QStringLiteral("mod");
@@ -136,12 +135,9 @@ private:
     static const inline QString cubicRootStr = QStringLiteral("∛");
 
     static const inline QString factorialStr = QStringLiteral("!");
-    static const inline QString doubleFactorialStr = QStringLiteral("‼");
     static const inline QString gammaStr = QStringLiteral("Γ");
     static const inline QString invertSignStr = QStringLiteral("–");
 
-    static const inline QString gradianStr = QStringLiteral("gon");
-    static const inline QString radianStr = QStringLiteral("rad");
     static const inline QString sinStr = QStringLiteral("sin");
     static const inline QString cosStr = QStringLiteral("cos");
     static const inline QString tanStr = QStringLiteral("tan");
@@ -168,7 +164,6 @@ private:
     static const inline QString rshStr = QStringLiteral(">>");
     static const inline QString lshStr = QStringLiteral("<<");
     static const inline QString onesCompStr = QStringLiteral("~");
-    static const inline QString twosCompStr = QStringLiteral("~₂");
 
     static const inline QString equalStr = QStringLiteral("=");
     static const inline QString ansStr = QStringLiteral("ans");

@@ -207,10 +207,6 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
         index++;
         return KCalcToken::TokenCode::Percentage;
     }
-    if (s.startsWith(permilleStr)) {
-        index++;
-        return KCalcToken::TokenCode::Permille;
-    }
     if (s.startsWith(iStr) && !s.startsWith(imStr)) {
         index++;
         m_tokenKNumber = iStr;
@@ -421,16 +417,6 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
         return KCalcToken::TokenCode::IntegerDivision;
     }
 
-    if (s.startsWith(gradianStr)) {
-        index += 3;
-        return KCalcToken::TokenCode::Gradian;
-    }
-
-    if (s.startsWith(radianStr)) {
-        index += 3;
-        return KCalcToken::TokenCode::Radian;
-    }
-
     if (s.startsWith(rshStr)) {
         index += 2;
         return KCalcToken::TokenCode::Rsh;
@@ -439,11 +425,6 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
         index += 2;
         return KCalcToken::TokenCode::Lsh;
     }
-    if (s.startsWith(twosCompStr)) {
-        index += 2;
-        return KCalcToken::TokenCode::TwosComplement;
-    }
-
     if (s.startsWith(reciprocalStr)) {
         index += 2;
         return KCalcToken::TokenCode::Reciprocal;
@@ -476,11 +457,6 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
         index++;
         return KCalcToken::TokenCode::Factorial;
     }
-    if (s.startsWith(doubleFactorialStr)) {
-        index++;
-        return KCalcToken::TokenCode::DoubleFactorial;
-    }
-
     s = buffer.sliced(index, 1);
 
     if ((aLowerCaseStr <= s.first(1) && s.first(1) <= fLowerCaseStr)) {
@@ -675,12 +651,6 @@ const QString KCalcParser::tokenToString(KCalcToken::TokenCode tokenCode)
     case KCalcToken::TokenCode::CubicRoot:
         return cubicRootStr;
         break;
-    case KCalcToken::TokenCode::Gradian:
-        return gradianStr;
-        break;
-    case KCalcToken::TokenCode::Radian:
-        return radianStr;
-        break;
     case KCalcToken::TokenCode::Sin:
     case KCalcToken::TokenCode::SinRad:
     case KCalcToken::TokenCode::SinGrad:
@@ -786,9 +756,6 @@ const QString KCalcParser::tokenToString(KCalcToken::TokenCode tokenCode)
     case KCalcToken::TokenCode::Factorial:
         return factorialStr;
         break;
-    case KCalcToken::TokenCode::DoubleFactorial:
-        return doubleFactorialStr;
-        break;
     case KCalcToken::TokenCode::Gamma:
         return gammaStr;
         break;
@@ -824,9 +791,6 @@ const QString KCalcParser::tokenToString(KCalcToken::TokenCode tokenCode)
         break;
     case KCalcToken::TokenCode::OnesComplement:
         return onesCompStr;
-        break;
-    case KCalcToken::TokenCode::TwosComplement:
-        return twosCompStr;
         break;
     case KCalcToken::TokenCode::Rsh:
         return thinSpaceStr + rshStr + thinSpaceStr;

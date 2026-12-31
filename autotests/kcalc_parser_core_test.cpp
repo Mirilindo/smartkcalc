@@ -567,6 +567,12 @@ void KCalcParserCoreTest::testParserError_data()
     QTest::newRow("parsing error test 1") << QS("1+s2") << 2;
     QTest::newRow("parsing error test 2") << QS("126d") << 3;
     QTest::newRow("parsing error test 3") << QS("1+1+1+1+1+m") << 10;
+    // Symbols that were read, but had no calculation: the window froze.
+    QTest::newRow("radian") << QS("rad") << 0;
+    QTest::newRow("gradian") << QS("1+gon") << 2;
+    QTest::newRow("per mille") << QS("5‰") << 1;
+    QTest::newRow("double factorial") << QS("5‼") << 1;
+    QTest::newRow("two's complement") << QS("~₂5") << 1;
     // more than 64 bits
     QTest::newRow("0o (octal) 2^64") << QS("0o2000000000000000000000") << 0;
     QTest::newRow("0o (octal) 23 digits") << QS("1+0o10000000000000000000000") << 2;

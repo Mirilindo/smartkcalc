@@ -284,11 +284,6 @@ void KCalcToken::setToken(TokenCode tokenCode)
         break;
     case InvalidToken:
         break;
-    case Permille:
-    case TwosComplement:
-    case DoubleFactorial:
-    case Gradian:
-    case Radian:
     default:
         qCDebug(KCALC_LOG) << "Not implemented token ";
         break;
