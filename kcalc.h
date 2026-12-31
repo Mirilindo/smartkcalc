@@ -156,6 +156,7 @@ private:
     void insertToInputDisplay(const QString &token);
     std::optional<KNumber> chainResult();
     void continueFromResult();
+    QString signedText(const KNumber &whole) const;
     void showResult(const KNumber &amount, const QString &origin);
     void showCut(bool isCut);
     bool m_resultIsCut = false; // the one that = keeps on display

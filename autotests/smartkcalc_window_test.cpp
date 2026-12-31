@@ -646,6 +646,69 @@ private Q_SLOTS:
         QCOMPARE(display->statusText(0), QString());
     }
 
+    // Outside decimal 5-7 is FFFFFFFFFFFFFFFE. The line took that over for the next calculation,
+    // where it was a huge positive number: 5-7 = +3 was 0, and so was 5 ± ±. It takes -2 now.
+    void testNegativeResultsKeepTheirSign_data()
+    {
+        QTest::addColumn<QString>("base");
+        QTest::addColumn<QString>("keys");
+        QTest::addColumn<QString>("line"); // before =
+        QTest::addColumn<QString>("result");
+        const QString hex = QS("hexButton");
+        const QString oct = QS("octButton");
+        const QString bin = QS("binButton");
+        const QString minus2 = QS("5 Minus 7 Equal ");
+        QTest::newRow("plus") << hex << minus2 + QS("Plus 3") << QS("-2+3") << QS("1");
+        QTest::newRow("minus") << hex << minus2 + QS("Minus 1") << QS("-2-1") << QS("FFFFFFFFFFFFFFFD");
+        QTest::newRow("times") << hex << minus2 + QS("Multiplication 2") << QS("-2×2") << QS("FFFFFFFFFFFFFFFC");
+        QTest::newRow("divided") << hex << minus2 + QS("Division 2") << QS("-2÷2") << QS("FFFFFFFFFFFFFFFF");
+        QTest::newRow("square") << hex << minus2 + QS("Square") << QS("(-2)²") << QS("4");
+        QTest::newRow("and") << hex << minus2 + QS("AND F") << QS("-2&F") << QS("E");
+        QTest::newRow("= twice") << hex << minus2 + QS("Equal Plus 3") << QS("-2+3") << QS("1");
+        QTest::newRow("memory") << hex << minus2 + QS("MemStore AllClear 3 Plus MemRecall") << QS("3+-2") << QS("1");
+        QTest::newRow("two digits") << hex << QS("0 Minus 1 A Equal Plus 1 B") << QS("-1A+1B") << QS("1");
+        QTest::newRow("smallest") << hex << QS("0 Minus 8") + QS(" 0").repeated(15) + QS(" Equal Plus 1") << QS("-8000000000000000+1")
+                                  << QS("8000000000000001");
+        QTest::newRow("octal") << oct << minus2 + QS("Plus 3") << QS("-2+3") << QS("1"); // Syntax error
+        QTest::newRow("binary") << bin << QS("1 Minus 1 0 Equal Plus 1 1") << QS("-1+11") << QS("10");
+        QTest::newRow("sign key") << hex << QS("5 PlusMinus") << QS("-5") << QS("FFFFFFFFFFFFFFFB");
+        QTest::newRow("sign key, twice") << hex << QS("5 PlusMinus PlusMinus Plus 1") << QS("5+1") << QS("6");
+        QTest::newRow("sign key, plus") << hex << QS("5 PlusMinus Plus 8") << QS("-5+8") << QS("3");
+        QTest::newRow("sign key, octal") << oct << QS("5 PlusMinus Plus 6") << QS("-5+6") << QS("1");
+        // these are not negative: they stay as they are on display
+        QTest::newRow("positive") << hex << QS("7 Plus 8 Equal Plus 1") << QS("F+1") << QS("10");
+        QTest::newRow("complement") << hex << QS("Cmp 5 Equal Plus 1") << QS("FFFFFFFFFFFFFFFA+1") << QS("FFFFFFFFFFFFFFFB");
+        QTest::newRow("decimal") << QS("decButton") << minus2 + QS("Plus 3") << QS("-2+3") << QS("1");
+        QTest::newRow("decimal, large") << QS("decButton") << QS("0 Minus 2 Power 6 6 Equal Division 2") << QS("-7,37869762948e+19÷2")
+                                        << QS("-3,68934881474e+19");
+        QTest::newRow("a number alone") << hex << QS("5") << QS("5") << QString();
+    }
+
+    void testNegativeResultsKeepTheirSign()
+    {
+        QFETCH(const QString, base);
+        QFETCH(const QString, keys);
+        QFETCH(const QString, line);
+        QFETCH(const QString, result);
+        const auto click = [this](const QString &name) {
+            auto *button = m_calc->findChild<QAbstractButton *>(name);
+            QVERIFY2(button && button->isEnabled(), qPrintable(name));
+            button->click();
+        };
+        auto *const input = m_calc->findChild<QLineEdit *>(QS("input_display"));
+        auto *const display = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click(base);
+        for (const QString &name : keys.split(QLatin1Char(' '))) {
+            click(QS("pb") + name);
+        }
+        QCOMPARE(input->text().remove(QLatin1Char(' ')).remove(QChar(0x2009)), line);
+        // the same while typing and after =
+        QCOMPARE(display->text().remove(QLatin1Char(' ')), result);
+        click(QS("pbEqual"));
+        QCOMPARE(display->text().remove(QLatin1Char(' ')), result.isEmpty() ? line : result);
+    }
+
     // The size of "integer part" does not follow the one of the result, and they never touch.
     void testIntegerPartStaysReadable()
     {
@@ -895,7 +958,7 @@ private Q_SLOTS:
             input->insert(base == QS("binButton") ? QS("11+") : QS("3+"));
             click(QS("pbMemRecall"));
             click(QS("pbEqual"));
-            QCOMPARE(input->text(), plusThree);
+            QCOMPARE(m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text().remove(QLatin1Char(' ')), plusThree);
         }
 
         // The memory itself is untouched: back in decimal, nothing was lost.

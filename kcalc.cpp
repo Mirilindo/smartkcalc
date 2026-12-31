@@ -1216,6 +1216,17 @@ void KCalculator::setMemoryInUse(bool inUse)
 }
 
 //------------------------------------------------------------------------------
+// Name: signedText
+// Desc: a whole number for the input line, outside decimal. A negative one is written with its
+//       sign: its two's complement would be read as a huge positive number.
+//------------------------------------------------------------------------------
+QString KCalculator::signedText(const KNumber &whole) const
+{
+    const QString digits = QString::number(whole.abs().toUint64(), m_baseMode).toUpper();
+    return whole < KNumber::Zero ? QLatin1Char('-') + digits : digits;
+}
+
+//------------------------------------------------------------------------------
 // Name: slotMemRecallclicked
 // Desc: recalls a value from memory
 //------------------------------------------------------------------------------
@@ -1224,15 +1235,10 @@ void KCalculator::slotMemRecallclicked()
     QString recalled = m_memoryNum.toQString(KCalcSettings::precision());
 
     if (m_baseMode != 10 && m_memoryNum.type() != KNumber::TypeError && m_memoryNum.type() != KNumber::TypeComplex) {
-        // The input line is read in the current base, and only takes whole numbers there. A
-        // negative one keeps its sign: its two's complement would be read as a huge number.
+        // The input line is read in the current base, and only takes whole numbers there.
         const KNumber whole = m_memoryNum.integerPart();
-        const quint64 magnitude = whole.abs().toUint64();
-        if (KNumber(magnitude) == whole.abs()) { // else too large for these bases: left as it was
-            recalled = QString::number(magnitude, m_baseMode).toUpper();
-            if (whole < KNumber::Zero) {
-                recalled.prepend(QLatin1Char('-'));
-            }
+        if (KNumber(whole.abs().toUint64()) == whole.abs()) { // else too large for these bases: left as it was
+            recalled = signedText(whole);
         }
     }
 
@@ -1734,8 +1740,8 @@ std::optional<KNumber> KCalculator::chainResult()
 //------------------------------------------------------------------------------
 void KCalculator::continueFromResult()
 {
-    const QString result = calc_display->getAmountQString(false);
     const KNumber amount = calc_display->getAmount();
+    const QString result = m_baseMode != 10 && amount < KNumber::Zero ? signedText(amount) : calc_display->getAmountQString(false);
     input_display->clear();
     input_display->insertExactNumber(result, amount);
     input_display->setHasResult();
@@ -1801,7 +1807,9 @@ void KCalculator::slotInputChanged()
         }
         return;
     } else if (m_ParsingResult == KCalcParser::ParsingResult::SuccessSingleKNumber) {
-        updateDisplay(UpdateClear);
+        const bool isNegative = m_core.getResult() < KNumber::Zero;
+        // Outside decimal -5 is still to be shown as FFFFFFFFFFFFFFFB.
+        updateDisplay(m_baseMode != 10 && isNegative ? UpdateFromCore : UpdateClear);
         if (m_baseMode) {
             slotBaseModeAmountChanged(m_core.getResult());
             slotUpdateBitset(m_core.getResult());
