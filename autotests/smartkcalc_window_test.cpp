@@ -1305,6 +1305,8 @@ private Q_SLOTS:
         QTest::newRow("sign twice") << QS("1 Division 3 PlusMinus PlusMinus Multiplication 3") << QS("0,333333333333×3") << QS("1") << 12;
         QTest::newRow("function") << QS("'1+1÷3000000000' Equal Ln") << QS("ln(1,00000000033)") << QS("3,33333333278e-10") << 12;
         QTest::newRow("chained") << QS("1 Division 3 Equal Division 3 Equal Multiplication 9") << QS("0,111111111111×9") << QS("1") << 12;
+        QTest::newRow("chained powers") << QS("2 Power 3 Power 2") << QS("2^3^2") << QS("512") << 12;
+        QTest::newRow("power of a power") << QS("2 Power 3 Equal Power 2") << QS("8^2") << QS("64") << 12;
         QTest::newRow("complex") << QS("'√2+√3×i' Equal '-√2-√3×i'") << QS("1,41421356237+1,73205080757i-√2-√3×i") << QS("0") << 12;
         QTest::newRow("statistics") << QS("1 Dat 1 Dat 2 Dat Mean Multiplication 3") << QS("1,33333333333×3") << QS("4") << 12;
         QTest::newRow("memory") << QS("1 Division 3 MemStore AllClear MemRecall Multiplication 3") << QS("0,333333333333×3") << QS("1") << 12;

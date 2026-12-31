@@ -482,7 +482,10 @@ int CalcEngine::insertBinaryFunctionTokenInStack(const KCalcToken &token)
                 return 0;
             }
         }
-        if (m_tokenStack.at(m_tokenStack.size() - 2).getPriorityLevel() >= token.getPriorityLevel()) {
+        const KCalcToken &previous = m_tokenStack.at(m_tokenStack.size() - 2);
+        // Chained powers go from the top down: 2^3^2 is 2^(3^2), so 2^3 has to wait.
+        const bool chainedPowers = previous.getTokenCode() == KCalcToken::TokenCode::Power && token.getTokenCode() == KCalcToken::TokenCode::Power;
+        if (previous.getPriorityLevel() >= token.getPriorityLevel() && !chainedPowers) {
             tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 2);
             tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 3);
             tokenSecondArg = &m_tokenStack.at(m_tokenStack.size() - 1);

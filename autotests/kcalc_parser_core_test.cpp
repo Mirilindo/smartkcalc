@@ -94,6 +94,22 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("square test 2") << QS("2.2360679775²²") << 10 << QS("25");
     QTest::newRow("power test 1") << QS("5^5") << 10 << QS("3125");
     QTest::newRow("power test 2") << QS("2^2^2") << 10 << QS("16");
+    // Chained powers go from the top down, as in 2^3²; see https://bugs.kde.org/show_bug.cgi?id=522216.
+    QTest::newRow("chained powers") << QS("2^3^2") << 10 << QS("512");
+    QTest::newRow("chained powers, square") << QS("2^3²") << 10 << QS("512");
+    QTest::newRow("chained powers, square inside") << QS("2^3²^2") << 10 << QS("2.41785163923e+24"); // 2^81
+    QTest::newRow("chained powers, four") << QS("2^2^2^2") << 10 << QS("65536");
+    QTest::newRow("chained powers, sum") << QS("1+2^3^2+1") << 10 << QS("514");
+    QTest::newRow("chained powers, product") << QS("3×2^3^2÷2") << 10 << QS("768");
+    QTest::newRow("chained powers, minus") << QS("1-2^3^2-1") << 10 << QS("-512");
+    QTest::newRow("chained powers, negative") << QS("-2^3^2") << 10 << QS("-512");
+    QTest::newRow("chained powers, negative exponent") << QS("2^-3^2") << 10 << QS("1/512");
+    QTest::newRow("chained powers, negative in parentheses") << QS("2^(-3)^2") << 10 << QS("512");
+    QTest::newRow("chained powers, parentheses first") << QS("(2^3)^2") << 10 << QS("64");
+    QTest::newRow("chained powers, parentheses last") << QS("2^(3^2)") << 10 << QS("512");
+    QTest::newRow("chained powers, root sign") << QS("√(16)^2^3") << 10 << QS("65536");
+    QTest::newRow("power of a root") << QS("27⌄3^2") << 10 << QS("9");
+    QTest::newRow("root of a power") << QS("2^27⌄3") << 10 << QS("512");
     QTest::newRow("sin test") << QS("sin(90)") << 10 << QS("1");
     QTest::newRow("sin test2") << QS("sin(45)") << 10 << QS("0.707106781187");
     QTest::newRow("cos test") << QS("cos(90)") << 10 << QS("0");
@@ -346,6 +362,7 @@ void KCalcParserCoreTest::testIntegersOnly_data()
     QTest::addColumn<QString>("expectedResult");
     QTest::addColumn<bool>("expectedCut");
 
+    QTest::newRow("chained powers") << QS("2^3^2") << QS("512") << false;
     QTest::newRow("division") << QS("7÷2") << QS("3") << true;
     QTest::newRow("exact division") << QS("8÷2") << QS("4") << false;
     QTest::newRow("negative division") << QS("(0-7)÷2") << QS("-3") << true;
