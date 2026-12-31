@@ -2400,6 +2400,10 @@ void KCalculator::slotSetNumeralMode()
 //------------------------------------------------------------------------------
 void KCalculator::slotBaseModeAmountChanged(const KNumber &number)
 {
+    if (number.isHuge()) {
+        numeralSystemView->clearNumber();
+        return;
+    }
     const KNumber shown = calc_display->last64Bits(number);
     numeralSystemView->setNumber(shown.toUint64(), KCalcNumberBase(m_baseMode), !(shown == number.integerPart()));
 }

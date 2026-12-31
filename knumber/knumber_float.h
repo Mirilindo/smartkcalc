@@ -50,6 +50,12 @@ public:
     quint64 toUint64() const override;
     qint64 toInt64() const override;
 
+    // Integers have all their digits up to this size, about 10 million digits. Larger ones, like
+    // 9^9^9 and its 370 million digits, are kept rounded: they would take seconds to calculate.
+    static constexpr double largestIntegerBits = 1 << 25;
+    static bool isHuge(const mpfr_t number);
+    bool isHuge() const;
+
     bool isReal() const override;
     bool isInteger() const override;
     bool isZero() const override;

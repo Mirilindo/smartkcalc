@@ -118,6 +118,9 @@ KNumber CalcEngineP::execDivideP(const KNumber &leftOp, const KNumber &rightOp)
 // move a number into the interval [0,360) by adding multiples of 360
 KNumber CalcEngineP::moveIntoDegInterval(const KNumber &num)
 {
+    if (num.isHuge()) {
+        return KNumber::NaN; // the angle depends on the last digits
+    }
     KNumber tmpNum = num - (num / KNumber(360)).integerPart() * KNumber(360);
     if (tmpNum < KNumber::Zero) {
         return tmpNum + KNumber(360);
@@ -128,6 +131,9 @@ KNumber CalcEngineP::moveIntoDegInterval(const KNumber &num)
 // move a number into the interval [0,400) by adding multiples of 400
 KNumber CalcEngineP::moveIntoGradInterval(const KNumber &num)
 {
+    if (num.isHuge()) {
+        return KNumber::NaN;
+    }
     KNumber tmpNum = num - (num / KNumber(400)).integerPart() * KNumber(400);
     if (tmpNum < KNumber::Zero) {
         return tmpNum + KNumber(400);
@@ -381,7 +387,7 @@ KNumber CalcEngineP::cosDeg(const KNumber &input)
 
 KNumber CalcEngineP::cosRad(const KNumber &input)
 {
-    if (input.type() == KNumber::TypeError) {
+    if (input.type() == KNumber::TypeError || input.isHuge()) {
         return KNumber::NaN;
     }
 
@@ -559,7 +565,7 @@ KNumber CalcEngineP::sinDeg(const KNumber &input)
 
 KNumber CalcEngineP::sinRad(const KNumber &input)
 {
-    if (input.type() == KNumber::TypeError) {
+    if (input.type() == KNumber::TypeError || input.isHuge()) {
         return KNumber::NaN;
     }
 

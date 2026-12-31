@@ -168,6 +168,9 @@ void KNumber::setDefaultFloatPrecision(int precision)
 {
     // Need to transform decimal digits into binary digits
     const auto bin_prec = static_cast<unsigned long int>(::ceil(precision * M_LN10 / M_LN2) + 1);
+    // The default range ends at 10^323 million, 9^9^9 has 370 million digits.
+    mpfr_set_emax(mpfr_exp_t(1) << 40);
+    mpfr_set_emin(-(mpfr_exp_t(1) << 40));
     mpfr_set_default_prec(static_cast<mpfr_prec_t>(bin_prec));
 }
 
@@ -246,10 +249,13 @@ KNumber::KNumber(const QString &s)
         QString imaginaryUnit(QStringLiteral("(0 1)"));
         m_value = new detail::KNumberComplex(imaginaryUnit);
     } else if (const auto match = floatRegex.match(s); match.hasMatch()) {
-        if (detail::KNumberFraction::defaultFractionalInput) {
+        bool isExponentSmall = true;
+        const int e_val = match.captured(5).isEmpty() ? 0 : match.captured(5).toInt(&isExponentSmall);
+        isExponentSmall = isExponentSmall && ::abs(e_val) <= detail::KNumberFloat::largestIntegerBits * M_LN2 / M_LN10;
+        // A fraction has all its digits: the zeros of 1e99999999 would take seconds to write.
+        if (detail::KNumberFraction::defaultFractionalInput && isExponentSmall) {
             const QString ipart = match.captured(2);
             const QString fpart = match.captured(3);
-            const int e_val = match.captured(5).toInt();
 
             QString num = ipart + fpart.mid(1);
             QString den = QLatin1String("1") + QString(fpart.size() - 1, QLatin1Char('0'));
@@ -270,7 +276,12 @@ KNumber::KNumber(const QString &s)
         QString new_s = s;
         new_s.replace(DecimalSeparator, QLatin1String("."));
 
-        m_value = new detail::KNumberFloat(new_s);
+        auto const f = new detail::KNumberFloat(new_s);
+        m_value = f;
+        if (mpfr_inf_p(f->m_mpfr)) {
+            m_value = new detail::KNumberError(f->sign() > 0 ? detail::KNumberError::PositiveInfinity : detail::KNumberError::NegativeInfinity);
+            delete f;
+        }
         simplify();
     } else if (const auto match = complexRegex.match(s); match.hasMatch()) {
         // s is assumed as a+bi with and b valid floating point
@@ -410,6 +421,10 @@ void KNumber::swap(KNumber &other)
 KNumber KNumber::integerPart() const
 {
     KNumber x(*this);
+
+    if (isHuge()) {
+        return x; // nothing after the point at this size
+    }
 
     if (auto const p = dynamic_cast<detail::KNumberInteger *>(m_value)) {
         // NO-OP
@@ -639,6 +654,15 @@ void KNumber::localizeDecimalSeparator(QString &knumber)
     knumber.replace(QLatin1Char('.'), KNumber::DecimalSeparator);
 }
 
+bool KNumber::isHuge() const
+{
+    if (auto const p = dynamic_cast<detail::KNumberComplex *>(m_value)) {
+        return detail::KNumberFloat::isHuge(mpc_realref(p->m_mpc));
+    }
+    auto const p = dynamic_cast<detail::KNumberFloat *>(m_value);
+    return p && p->isHuge();
+}
+
 quint64 KNumber::toUint64() const
 {
     return m_value->toUint64();
@@ -692,6 +716,9 @@ KNumber KNumber::pow(const KNumber &x) const
     KNumber z(*this);
     z.m_value = z.m_value->pow(x.m_value);
     z.simplify();
+    if (auto const p = dynamic_cast<detail::KNumberFloat *>(z.m_value); p && mpfr_inf_p(p->m_mpfr)) {
+        return p->sign() > 0 ? PosInfinity : NegInfinity; // too large even for a rounded number
+    }
     return z;
 }
 

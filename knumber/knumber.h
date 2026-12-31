@@ -97,6 +97,10 @@ public:
     KNumber imaginaryPart() const;
 
     QString toQString(int width = -1, int precision = -1) const;
+    // Too large for all its digits (10 million at most): only the first ones are known, so that
+    // neither its last ones nor its last bits mean anything.
+    bool isHuge() const;
+
     quint64 toUint64() const;
     qint64 toInt64() const;
 

@@ -562,7 +562,7 @@ bool KNumberComplex::isReal() const
 
 bool KNumberComplex::isInteger() const
 {
-    return mpfr_integer_p(mpc_realref(m_mpc)) && mpfr_zero_p(mpc_imagref(m_mpc));
+    return !KNumberFloat::isHuge(mpc_realref(m_mpc)) && mpfr_integer_p(mpc_realref(m_mpc)) && mpfr_zero_p(mpc_imagref(m_mpc));
 }
 
 bool KNumberComplex::isZero() const

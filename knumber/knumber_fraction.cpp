@@ -408,6 +408,12 @@ KNumberBase *KNumberFraction::pow(KNumberBase *rhs)
 {
     // TODO: figure out how to properly use mpq_numref/mpq_denref here
     if (auto const p = dynamic_cast<KNumberInteger *>(rhs)) {
+        if (KNumberInteger::isPowerHuge(mpq_numref(m_mpq), p->m_mpz) || KNumberInteger::isPowerHuge(mpq_denref(m_mpq), p->m_mpz)) {
+            auto f = new KNumberFloat(this);
+            delete this;
+            return f->pow(rhs);
+        }
+
         mpz_t num;
         mpz_t den;
 

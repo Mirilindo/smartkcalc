@@ -247,7 +247,7 @@ KNumberBase *KNumberFloat::div(KNumberBase *rhs)
 
 KNumberBase *KNumberFloat::mod(KNumberBase *rhs)
 {
-    if (rhs->isZero()) {
+    if (rhs->isZero() || isHuge()) {
         delete this;
         return new KNumberError(KNumberError::Undefined);
     }
@@ -284,22 +284,34 @@ KNumberBase *KNumberFloat::mod(KNumberBase *rhs)
 
 KNumberBase *KNumberFloat::bitwiseAnd(KNumberBase *rhs)
 {
-    Q_UNUSED(rhs);
+    auto const p = dynamic_cast<KNumberFloat *>(rhs);
+    const bool unknownBits = isHuge() || (p && p->isHuge());
     delete this;
+    if (unknownBits) {
+        return new KNumberError(KNumberError::Undefined);
+    }
     return new KNumberInteger(0);
 }
 
 KNumberBase *KNumberFloat::bitwiseXor(KNumberBase *rhs)
 {
-    Q_UNUSED(rhs);
+    auto const p = dynamic_cast<KNumberFloat *>(rhs);
+    const bool unknownBits = isHuge() || (p && p->isHuge());
     delete this;
+    if (unknownBits) {
+        return new KNumberError(KNumberError::Undefined);
+    }
     return new KNumberInteger(0);
 }
 
 KNumberBase *KNumberFloat::bitwiseOr(KNumberBase *rhs)
 {
-    Q_UNUSED(rhs);
+    auto const p = dynamic_cast<KNumberFloat *>(rhs);
+    const bool unknownBits = isHuge() || (p && p->isHuge());
     delete this;
+    if (unknownBits) {
+        return new KNumberError(KNumberError::Undefined);
+    }
     return new KNumberInteger(0);
 }
 
@@ -551,9 +563,19 @@ bool KNumberFloat::isReal() const
     return true;
 }
 
+bool KNumberFloat::isHuge(const mpfr_t number)
+{
+    return mpfr_regular_p(number) && mpfr_get_exp(number) > largestIntegerBits;
+}
+
+bool KNumberFloat::isHuge() const
+{
+    return isHuge(m_mpfr);
+}
+
 bool KNumberFloat::isInteger() const
 {
-    return mpfr_integer_p(m_mpfr) != 0;
+    return !isHuge() && mpfr_integer_p(m_mpfr) != 0;
 }
 
 bool KNumberFloat::isZero() const
@@ -654,11 +676,17 @@ KNumberBase *KNumberFloat::conj()
 
 quint64 KNumberFloat::toUint64() const
 {
+    if (isHuge()) {
+        return 0;
+    }
     return KNumberInteger(this).toUint64();
 }
 
 qint64 KNumberFloat::toInt64() const
 {
+    if (isHuge()) {
+        return 0;
+    }
     return KNumberInteger(this).toInt64();
 }
 

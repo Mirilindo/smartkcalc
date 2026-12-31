@@ -55,6 +55,7 @@ public:
     KNumberBase *bitwiseOr(KNumberBase *rhs) override;
     KNumberBase *bitwiseShift(KNumberBase *rhs) override;
 
+    static bool isPowerHuge(const mpz_t base, const mpz_t exponent);
     KNumberBase *pow(KNumberBase *rhs) override;
     KNumberBase *neg() override;
     KNumberBase *cmp() override;

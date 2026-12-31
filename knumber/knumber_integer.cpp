@@ -467,12 +467,27 @@ KNumberBase *KNumberInteger::cbrt()
     return f->cbrt();
 }
 
+bool KNumberInteger::isPowerHuge(const mpz_t base, const mpz_t exponent)
+{
+    long exponentOfTwo;
+    const double mantissa = mpz_get_d_2exp(&exponentOfTwo, base);
+    // The margin: a power just over the limit is still calculated exactly, not rounded and then
+    // taken for an integer with all its digits.
+    return (exponentOfTwo + std::log2(std::fabs(mantissa))) * std::fabs(mpz_get_d(exponent)) > KNumberFloat::largestIntegerBits + 64;
+}
+
 KNumberBase *KNumberInteger::pow(KNumberBase *rhs)
 {
     if (auto const p = dynamic_cast<KNumberInteger *>(rhs)) {
         if (isZero() && p->isEven() && p->sign() < 0) {
             delete this;
             return new KNumberError(KNumberError::PositiveInfinity);
+        }
+
+        if (isPowerHuge(m_mpz, p->m_mpz)) {
+            auto f = new KNumberFloat(this);
+            delete this;
+            return f->pow(p);
         }
 
         mpz_pow_ui(m_mpz, m_mpz, mpz_get_ui(p->m_mpz));

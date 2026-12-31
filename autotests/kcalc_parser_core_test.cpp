@@ -30,6 +30,9 @@ private Q_SLOTS:
     void testIntegersOnly_data();
     void testIntegersOnly();
 
+    void testHugeNumbers_data();
+    void testHugeNumbers();
+
     void testParserError_data();
     void testParserError();
 
@@ -418,6 +421,91 @@ void KCalcParserCoreTest::testIntegersOnly()
 
     core.calculate(token_Queue_, errorIndex); // in decimal, nothing is ever dropped
     QVERIFY(!core.isCut());
+}
+
+// Beyond 10 million digits a number is rounded: 9^9^9 has 370 million digits, and took 9 seconds
+// to be shown as "inf". What depends on the last digits is an error. The values were computed apart.
+void KCalcParserCoreTest::testHugeNumbers_data()
+{
+    QTest::addColumn<QString>("input");
+    QTest::addColumn<QString>("expectedResult"); // none for a math error
+    QTest::addColumn<bool>("isRounded");
+    const QString error;
+
+    QTest::newRow("power") << QS("9^9^9") << QS("4.28124773176e+369693099") << true;
+    QTest::newRow("negative base") << QS("(0-9)^9^9") << QS("-4.28124773176e+369693099") << true;
+    QTest::newRow("negative exponent") << QS("9^-9^9") << QS("2.33576766087e-369693100") << true;
+    QTest::newRow("decimals") << QS("9.5^9^9") << QS("1.85288466879e+378790157") << true;
+    QTest::newRow("fraction") << QS("(1÷3)^9^9") << QS("1.52832184466e-184846550") << true;
+    QTest::newRow("power of ten") << QS("10^999999999") << QS("1e+999999999") << true;
+    QTest::newRow("one") << QS("1^9^9") << QS("1") << false;
+    QTest::newRow("minus one") << QS("(0-1)^9^9") << QS("-1") << false;
+    QTest::newRow("zero") << QS("0^9^9") << QS("0") << false;
+    QTest::newRow("divided") << QS("9^9^9÷9") << QS("4.75694192417e+369693098") << true;
+    QTest::newRow("minus itself") << QS("9^9^9-9^9^9") << QS("0") << false;
+    QTest::newRow("square root") << QS("√(9^9^9)") << QS("6.54312443085e+184846549") << true;
+    QTest::newRow("integer division") << QS("9^9^9 div 7") << QS("6.11606818822e+369693098") << true;
+    QTest::newRow("as a divisor") << QS("7 mod (9^9^9)") << QS("7") << false;
+    QTest::newRow("times i twice") << QS("9^9^9×i×i") << QS("-4.28124773176e+369693099") << true;
+    QTest::newRow("typed") << QS("2×1e99999999") << QS("2e+99999999") << true;
+    QTest::newRow("typed, negative exponent") << QS("2×1e-99999999") << QS("2e-99999999") << true;
+    // 64 bits below the limit, then just above it.
+    QTest::newRow("largest exact power") << QS("9^10585215 mod 10007") << QS("709") << false;
+    QTest::newRow("smallest rounded power") << QS("9^10585300") << QS("1.7185734003e+10100943") << true;
+    QTest::newRow("smallest rounded power, modulo") << QS("9^10585300 mod 10007") << error << false;
+
+    QTest::newRow("modulo") << QS("9^9^9 mod 7") << error << false;
+    QTest::newRow("and") << QS("9^9^9&1") << error << false;
+    QTest::newRow("and, second") << QS("1&(9^9^9)") << error << false;
+    QTest::newRow("or") << QS("9^9^9 | 1") << error << false;
+    QTest::newRow("exclusive or") << QS("9^9^9⊕1") << error << false;
+    QTest::newRow("shift") << QS("9^9^9<<1") << error << false;
+    QTest::newRow("sine") << QS("sin(9^9^9)") << error << false;
+    QTest::newRow("cosine") << QS("cos(9^9^9)") << error << false;
+    QTest::newRow("tangent") << QS("tan(9^9^9)") << error << false;
+    QTest::newRow("larger still") << QS("9^9^9^9") << error << false;
+    QTest::newRow("larger still, by powers") << QS("(9^9^9)^9999") << error << false;
+    QTest::newRow("typed, larger still") << QS("1e99999999999999") << error << false;
+}
+
+void KCalcParserCoreTest::testHugeNumbers()
+{
+    QFETCH(QString, input);
+    QFETCH(QString, expectedResult);
+    QFETCH(bool, isRounded);
+
+    // As in the application, see KCalculator::updateSettings(): this also sets the range of numbers.
+    KNumber::setDefaultFloatPrecision(12 + 20);
+    KNumber::setDefaultFractionalInput(true);
+    KNumber::setDefaultFloatOutput(true);
+    const auto restore = qScopeGuard([]() {
+        KNumber::setDefaultFractionalInput(false);
+        KNumber::setDefaultFloatOutput(false);
+    });
+    int errorIndex;
+    for (const int angle : {KCalcParser::Degrees, KCalcParser::Radians, KCalcParser::Gradians}) {
+        parser.setTrigonometricMode(angle);
+        QCOMPARE_NE(parser.stringToTokenQueue(input, 10, token_Queue_, errorIndex), KCalcParser::ParsingResult::InvalidToken);
+        const CalcEngine::ResultCode code = core.calculate(token_Queue_, errorIndex);
+        QCOMPARE(code, expectedResult.isEmpty() ? CalcEngine::ResultCode::MathError : CalcEngine::ResultCode::Success);
+        if (expectedResult.isEmpty() && !input.contains(QLatin1Char('('))) {
+            break; // no angle in there
+        }
+        if (!expectedResult.isEmpty()) {
+            QCOMPARE(core.getResult().toQString(12, -1).replace(QLatin1Char(','), QLatin1Char('.')), expectedResult);
+            // Not only its text: a number with all its digits would show the same.
+            QCOMPARE(core.getResult().type() == KNumber::TypeFloat, isRounded);
+            break;
+        }
+    }
+    parser.setTrigonometricMode(KCalcParser::Degrees);
+
+    if (isRounded && input.startsWith(QS("9^9^9"))) { // the last 64 bits are not known
+        core.setIntegersOnly(true);
+        const CalcEngine::ResultCode code = core.calculate(token_Queue_, errorIndex);
+        core.setIntegersOnly(false);
+        QCOMPARE(code, CalcEngine::ResultCode::MathError);
+    }
 }
 
 void KCalcParserCoreTest::testParserError_data()

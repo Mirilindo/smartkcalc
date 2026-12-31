@@ -1305,6 +1305,8 @@ private Q_SLOTS:
         QTest::newRow("sign twice") << QS("1 Division 3 PlusMinus PlusMinus Multiplication 3") << QS("0,333333333333×3") << QS("1") << 12;
         QTest::newRow("function") << QS("'1+1÷3000000000' Equal Ln") << QS("ln(1,00000000033)") << QS("3,33333333278e-10") << 12;
         QTest::newRow("chained") << QS("1 Division 3 Equal Division 3 Equal Multiplication 9") << QS("0,111111111111×9") << QS("1") << 12;
+        QTest::newRow("huge") << QS("9 Power 9 Power 9 Equal Division 9") << QS("4,28124773176e+369693099÷9") << QS("4,75694192417e+369693098") << 12;
+        QTest::newRow("huge, changed") << QS("9 Power 9 Power 9 Equal Backspace") << QS("4,28124773176e+36969309") << QS("4,28124773176e+36969309") << 12;
         QTest::newRow("chained powers") << QS("2 Power 3 Power 2") << QS("2^3^2") << QS("512") << 12;
         QTest::newRow("power of a power") << QS("2 Power 3 Equal Power 2") << QS("8^2") << QS("64") << 12;
         QTest::newRow("complex") << QS("'√2+√3×i' Equal '-√2-√3×i'") << QS("1,41421356237+1,73205080757i-√2-√3×i") << QS("0") << 12;
@@ -1446,6 +1448,42 @@ private Q_SLOTS:
         QString shown = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
         shown.remove(QChar(0x202f));
         QCOMPARE(shown, expected);
+    }
+
+    // Only the first digits of 9^9^9 are known, not its last 64 bits.
+    void testHugeNumbersInOtherBases()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        const auto shown = [this]() {
+            const auto labels = m_calc->findChild<QWidget *>(QS("numeralSystemView"))->findChildren<QLabel *>();
+            return std::any_of(labels.cbegin(), labels.cend(), [this](const QLabel *label) {
+                return label->isVisibleTo(m_calc.get());
+            });
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click("decButton");
+        input->insert(QS("9^9"));
+        QVERIFY(shown());
+        input->insert(QS("^9"));
+        QCOMPARE(result->text(), QS("4,28124773176e+369693099"));
+        QVERIFY(!shown());
+        click("pbAllClear");
+        // In binary: 3 to the power of 2^27-1.
+        const std::pair<const char *, QString> bases[] = {{"hexButton", QS("9^9^9")},
+                                                          {"octButton", QS("7^7^11")},
+                                                          {"binButton", QS("11^") + QString(27, QLatin1Char('1'))}};
+        for (const auto &[base, huge] : bases) {
+            click(base);
+            input->insert(huge);
+            click("pbEqual");
+            QCOMPARE(result->text(), QS("Math error"));
+            click("pbAllClear");
+        }
+        click("decButton");
     }
 
     // x·10ʸ wrote a sign read as "times 10 to the power": 1÷5⏨3 was (1÷5)×1000. The number is now
