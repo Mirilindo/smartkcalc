@@ -136,6 +136,10 @@ void KNumberMiscTest::testKNumberConstructors_data()
 
     QTest::newRow("KNumber(\"077\")") << KNumber(QStringLiteral("077")) << QStringLiteral("63") << KNumber::TypeInteger;
     QTest::newRow("KNumber(\"0077\")") << KNumber(QStringLiteral("0077")) << QStringLiteral("63") << KNumber::TypeInteger;
+    QTest::newRow("KNumber(\"01000000000000000000000\")")
+        << KNumber(QStringLiteral("01000000000000000000000")) << QStringLiteral("9.22337203685e+18") << KNumber::TypeInteger;
+    QTest::newRow("KNumber(\"01777777777777777777777\")")
+        << KNumber(QStringLiteral("01777777777777777777777")) << QStringLiteral("1.84467440737e+19") << KNumber::TypeInteger;
 
     QTest::newRow("KNumber(\"0xFF\")") << KNumber(QStringLiteral("0xFF")) << QStringLiteral("255") << KNumber::TypeInteger;
     QTest::newRow("KNumber(\"0xFf\")") << KNumber(QStringLiteral("0xFf")) << QStringLiteral("255") << KNumber::TypeInteger;

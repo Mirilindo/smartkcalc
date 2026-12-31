@@ -164,6 +164,10 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("0b test 2") << QS("0b111") << 10 << QS("7");
     QTest::newRow("0o (octal) test 1") << QS("0o777") << 10 << QS("511");
     QTest::newRow("0o (octal) test 2") << QS("0o11") << 10 << QS("9");
+    QTest::newRow("0o (octal) 22 digits") << QS("0o1000000000000000000000-0x7FFFFFFFFFFFFFF8") << 10 << QS("8");
+    QTest::newRow("0o (octal) 64 bits") << QS("0o1777777777777777777777-0xFFFFFFFFFFFFFFF0") << 10 << QS("15");
+    QTest::newRow("base 8, 22 digits") << QS("1000000000000000000000-777777777777777777775") << 8 << QS("3");
+    QTest::newRow("base 8, 64 bits") << QS("1777777777777777777777-1777777777777777777775") << 8 << QS("2");
     QTest::newRow("0x test 1") << QS("0x0aA") << 10 << QS("170");
     QTest::newRow("0x test 2") << QS("0xff") << 10 << QS("255");
     QTest::newRow("0x test 2") << QS("0xFF") << 10 << QS("255");
@@ -408,6 +412,9 @@ void KCalcParserCoreTest::testParserError_data()
     QTest::newRow("parsing error test 1") << QS("1+s2") << 2;
     QTest::newRow("parsing error test 2") << QS("126d") << 3;
     QTest::newRow("parsing error test 3") << QS("1+1+1+1+1+m") << 10;
+    // more than 64 bits
+    QTest::newRow("0o (octal) 2^64") << QS("0o2000000000000000000000") << 0;
+    QTest::newRow("0o (octal) 23 digits") << QS("1+0o10000000000000000000000") << 2;
     // The exponent is a whole number: 5e2.5 was read as 5e2 times .5.
     QTest::newRow("exponent with a decimal point") << QS("1+5e2.5") << 5;
     QTest::newRow("exponent with a decimal comma") << QS("1+5e2,5") << 5;

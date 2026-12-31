@@ -710,6 +710,40 @@ private Q_SLOTS:
         QCOMPARE(display->text().remove(QLatin1Char(' ')), result.isEmpty() ? line : result);
     }
 
+    // 64 bits take 22 octal digits, but the line only took 21: 2^77 = showed 1000000000000000000000,
+    // and + 1 after it was a Syntax error.
+    void testOctalNumbersOf64Bits_data()
+    {
+        QTest::addColumn<QString>("keys");
+        QTest::addColumn<QString>("result");
+        const QString large = QS("2 Power 7 7 Equal "); // 2^63
+        const QString largest = QS("1") + QS(" 7").repeated(21);
+        QTest::newRow("typed") << largest + QS(" Minus 1") << QS("1777777777777777777776");
+        QTest::newRow("after =") << large + QS("Plus 1") << QS("1000000000000000000001");
+        QTest::newRow("complement") << QS("Cmp 5 Equal Plus 1") << QS("1777777777777777777773");
+        QTest::newRow("memory") << large + QS("MemStore AllClear 1 Plus MemRecall") << QS("1000000000000000000001");
+        QTest::newRow("sign key") << large + QS("PlusMinus Plus 1") << QS("1000000000000000000001"); // -2^63+1
+        QTest::newRow("65 bits") << QS("2") + QS(" 0").repeated(21) << QS("Syntaxerror");
+    }
+
+    void testOctalNumbersOf64Bits()
+    {
+        QFETCH(const QString, keys);
+        QFETCH(const QString, result);
+        const auto click = [this](const QString &name) {
+            auto *button = m_calc->findChild<QAbstractButton *>(name);
+            QVERIFY2(button && button->isEnabled(), qPrintable(name));
+            button->click();
+        };
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click(QS("octButton"));
+        for (const QString &name : keys.split(QLatin1Char(' '))) {
+            click(QS("pb") + name);
+        }
+        click(QS("pbEqual"));
+        QCOMPARE(m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text().remove(QLatin1Char(' ')), result);
+    }
+
     // Next to other windows, a tiling desktop can give less width than the keys need. The window then
     // took its minimum height too, and left the rest of its place empty.
     void testNarrowWindowKeepsItsHeight()

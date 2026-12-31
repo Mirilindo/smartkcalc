@@ -222,7 +222,7 @@ KNumber::KNumber(const QString &s)
     // const QRegularExpression integerRegex(QLatin1String("^[+-]?\\d+$"));
     static const QRegularExpression integerRegex(QLatin1String("^[+-]?\\[1-9]d+$"));
     static const QRegularExpression binaryIntegerRegex(QLatin1String("^0b[0-1]{1,64}$"));
-    static const QRegularExpression octalIntegerRegex(QLatin1String("^0[0-7]{1,21}$"));
+    static const QRegularExpression octalIntegerRegex(QLatin1String("^0[01]?[0-7]{1,21}$"));
     static const QRegularExpression hexIntegerRegex(QLatin1String("^0x[0-9A-Fa-f]{1,16}$"));
     static const QRegularExpression fractionRegex(QLatin1String("^[+-]?\\d+/\\d+$"));
 

@@ -21,6 +21,15 @@ const QRegularExpression KCalcParser::hexNumberDigitsRegex = QRegularExpression(
 
 const QRegularExpression KCalcParser::decimalNumberRegex = QRegularExpression(KCalcParser::decimalNumberPattern);
 
+namespace
+{
+// 64 bits take 22 octal digits, the first of which only stands for one bit.
+bool fitsIn64Bits(const QString &octalDigits)
+{
+    return octalDigits.size() < 22 || (octalDigits.size() == 22 && octalDigits.at(0) <= QLatin1Char('1'));
+}
+}
+
 //------------------------------------------------------------------------------
 // Name: KCalcParser
 // Desc: constructor
@@ -87,7 +96,7 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
         int numIndex = buffer.indexOf(octalNumberDigitsRegex, index + octalNumberPrefixStr.length(), &match);
         if (numIndex == index + octalNumberPrefixStr.length()) {
             m_tokenKNumber = octalNumberPrefixStrCStyle + match.captured();
-            if (match.captured().size() > 21) {
+            if (!fitsIn64Bits(match.captured())) {
                 return KCalcToken::TokenCode::InvalidToken;
             }
             index += octalNumberPrefixStr.length();
@@ -113,7 +122,7 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
         case 8:
             numIndex = buffer.indexOf(octalNumberDigitsRegex, index, &match);
             m_tokenKNumber = octalNumberPrefixStrCStyle;
-            if (match.captured().size() > 21) {
+            if (!fitsIn64Bits(match.captured())) {
                 return KCalcToken::TokenCode::InvalidToken;
             }
             break;
