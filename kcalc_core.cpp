@@ -193,7 +193,7 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
                 switch (tokenCode) {
                 case KCalcToken::TokenCode::Plus:
                 case KCalcToken::TokenCode::Minus:
-                    m_tokenStack.push_back(KCalcToken(KNumber::Zero));
+                    m_tokenStack.push_back(KCalcToken(KCalcToken::TokenCode::LeadingZero));
                     break;
                 default:
                     errorIndex = tokenIndex;
@@ -228,7 +228,7 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
                 break;
             case KCalcToken::TokenType::OpeningParenthesesType:
                 if (tokenCode == KCalcToken::TokenCode::Plus || tokenCode == KCalcToken::TokenCode::Minus) {
-                    m_tokenStack.push_back(KCalcToken(KNumber::Zero));
+                    m_tokenStack.push_back(KCalcToken(KCalcToken::TokenCode::LeadingZero));
                 } else {
                     errorIndex = tokenIndex;
                     return ResultCode::SyntaxError;
@@ -422,6 +422,8 @@ int CalcEngine::insertPercentageTokenInStack()
 
     if (m_tokenStack.size() < 3) {
         return 0;
+    } else if (m_tokenStack.at(m_tokenStack.size() - 3).getTokenCode() == KCalcToken::TokenCode::LeadingZero) {
+        return 0; // -50% is -0.5, not 50% less than 0
     } else if (m_tokenStack.last().isKNumber() && m_tokenStack.at(m_tokenStack.size() - 3).isKNumber()
                && m_tokenStack.at(m_tokenStack.size() - 2).isBinaryFunction()) {
         KCalcToken::TokenCode binaryToken = m_tokenStack.at(m_tokenStack.size() - 2).getTokenCode();

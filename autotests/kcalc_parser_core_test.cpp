@@ -89,6 +89,18 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("percentage test 18") << QS("11+10+100%-10") << 10 << QS("32");
     QTest::newRow("percentage test 19") << QS("(50%)") << 10 << QS("1/2");
     QTest::newRow("percentage test 20") << QS("(7%") << 10 << QS("7/100");
+    // A sign in front is not a subtraction from 0: these were 50% less than 0, so 0.
+    QTest::newRow("percentage, minus") << QS("-50%") << 10 << QS("-1/2");
+    QTest::newRow("percentage, plus") << QS("+50%") << 10 << QS("1/2");
+    QTest::newRow("percentage, minus, times") << QS("-50%×200") << 10 << QS("-100");
+    QTest::newRow("percentage, minus, twice") << QS("-10%-10%") << 10 << QS("-9/100");
+    QTest::newRow("percentage, minus, in parentheses") << QS("10+(-50%)") << 10 << QS("19/2");
+    QTest::newRow("percentage, minus, of parentheses") << QS("-(20+30)%") << 10 << QS("-1/2");
+    QTest::newRow("percentage, minus, in a function") << QS("√(-25%×-1)") << 10 << QS("1/2");
+    // These do add to a number, or subtract from it.
+    QTest::newRow("percentage of a negative number") << QS("-200+10%") << 10 << QS("-220");
+    QTest::newRow("percentage of 0") << QS("0-50%") << 10 << QS("0");
+    QTest::newRow("percentage of a sum of 0") << QS("-5+5+50%") << 10 << QS("0");
 
     QTest::newRow("inverse test 1") << QS("10⁻¹") << 10 << QS("1/10");
     QTest::newRow("inverse test 2") << QS("10⁻¹⁻¹") << 10 << QS("10");

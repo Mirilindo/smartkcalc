@@ -66,6 +66,11 @@ void KCalcToken::setToken(TokenCode tokenCode)
         m_isKNumber = true;
         m_tokenType = KNumberType;
         break;
+    case LeadingZero:
+        m_kNumber = KNumber::Zero;
+        m_isKNumber = true;
+        m_tokenType = KNumberType;
+        break;
     case DecimalPoint:
         break;
     case Plus:

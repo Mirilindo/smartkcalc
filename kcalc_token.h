@@ -18,6 +18,7 @@ public:
 
     enum TokenCode {
         Knumber,
+        LeadingZero, // -5 is calculated as 0-5
         DecimalPoint,
         Plus,
         Minus,
