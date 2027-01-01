@@ -205,6 +205,17 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("order test 8") << QS("(- 5) nCm  4") << 10 << QS("70");
     QTest::newRow("order test 9") << QS("- (5 nCm 4)") << 10 << QS("-5");
     QTest::newRow("order test 10") << QS("-2*2⊕4") << 10 << QS("-8");
+    // nCm goes before × and ÷, as in KCalc until 2024: 10 nCm 3 ÷ 5 nCm 2 was ((10 nCm 3) ÷ 5) nCm 2.
+    QTest::newRow("nCm after ÷") << QS("10 nCm 3÷5 nCm 2") << 10 << QS("12");
+    QTest::newRow("nCm after ÷, n would be a fraction") << QS("6÷4 nCm 2") << 10 << QS("1");
+    QTest::newRow("nCm after ×") << QS("3×5 nCm 2") << 10 << QS("30");
+    QTest::newRow("nCm after mod") << QS("10 mod 3 nCm 2") << 10 << QS("1");
+    QTest::newRow("nCm after div") << QS("20 div 3 nCm 2") << 10 << QS("6");
+    QTest::newRow("nCm before ×") << QS("5 nCm 2×3") << 10 << QS("30");
+    QTest::newRow("nCm after nCm") << QS("5 nCm 2 nCm 3") << 10 << QS("120");
+    QTest::newRow("nCm before a power") << QS("5 nCm 2^2") << 10 << QS("5");
+    QTest::newRow("nCm after a power") << QS("2^3 nCm 2") << 10 << QS("28");
+    QTest::newRow("nCm after -") << QS("1-5 nCm 2") << 10 << QS("-9");
 
     QTest::newRow("0b test 1") << QS("0b010") << 10 << QS("2");
     QTest::newRow("0b test 2") << QS("0b111") << 10 << QS("7");
