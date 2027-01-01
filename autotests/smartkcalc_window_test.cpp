@@ -1549,6 +1549,26 @@ private Q_SLOTS:
         press("AllClear");
     }
 
+    void testPowerKeysAfterPercentage()
+    {
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        const std::pair<const char *, QString> cases[] = {{"Square", QS("100,25")},
+                                                          {"Shift Square", QS("100,125")},
+                                                          {"Power 2", QS("100,25")},
+                                                          {"Reci", QS("102")},
+                                                          {"Shift Power 1", QS("100,5")},
+                                                          {"Multiplication 2", QS("200")}};
+        for (const auto &[keys, expected] : cases) {
+            const auto names = QString(QS("AllClear 1 0 0 Plus 5 0 Percent ") + QLatin1String(keys) + QS(" Equal")).split(QLatin1Char(' '));
+            for (const QString &name : names) {
+                m_calc->findChild<QAbstractButton *>(QS("pb") + name)->click();
+            }
+            QVERIFY2(QString(result->text()).remove(QChar(0x202F)) == expected, qPrintable(QLatin1String(keys) + QS(": ") + result->text()));
+        }
+        m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
+    }
+
     void testSignAfterBitwiseKeys()
     {
         QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));

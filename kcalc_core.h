@@ -63,6 +63,7 @@ private:
     int insertBinaryFunctionTokenInStack(const KCalcToken &token);
     int insertKNumberTokenInStack(const KCalcToken &token);
     int insertPercentageTokenInStack();
+    bool isPowerOrSimilar(const KCalcToken &token) const;
 
     KNumber evaluate(const KCalcToken &function, const KNumber &arg);
     KNumber evaluate(const KCalcToken &function, const KNumber &left, const KNumber &right);

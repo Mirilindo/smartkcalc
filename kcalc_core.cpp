@@ -172,7 +172,8 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
                 }
             }
 
-            if (tokenCode == KCalcToken::TokenCode::Percentage) {
+            // A+B% is A+B×A%, but in A+B%² the square applies to B%, which is then B/100.
+            if (tokenCode == KCalcToken::TokenCode::Percentage && !isPowerOrSimilar(tokenBuffer.value(tokenIndex + 1))) {
                 insertPercentageTokenInStack();
             }
 
@@ -339,6 +340,12 @@ void CalcEngine::setIntegersOnly(bool flag)
 bool CalcEngine::isCut() const
 {
     return m_isCut;
+}
+
+// What applies to the number just before it, and not to a whole product: x², x!, xʸ, nCm...
+bool CalcEngine::isPowerOrSimilar(const KCalcToken &token) const
+{
+    return token.isLeftUnaryFunction() || (token.isBinaryFunction() && token.getPriorityLevel() > m_multiplicationToken.getPriorityLevel());
 }
 
 KNumber CalcEngine::evaluate(const KCalcToken &function, const KNumber &arg)

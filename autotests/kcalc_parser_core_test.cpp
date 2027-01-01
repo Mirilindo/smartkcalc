@@ -244,6 +244,20 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("~ test 4") << QS("~(0-246)") << 10 << QS("245");
     QTest::newRow("~ test 5") << QS("~5+6") << 10 << QS("0");
     QTest::newRow("~ test 6") << QS("~F5 >> 3C") << 16 << QS("15"); // no sign outside decimal
+    // A power or a root applies to the 50%, which is then 1/2: it was ignored.
+    QTest::newRow("percentage, square") << QS("100+50%²") << 10 << QS("401/4");
+    QTest::newRow("percentage, square, other number") << QS("200+50%²") << 10 << QS("801/4");
+    QTest::newRow("percentage, minus, square") << QS("100-50%²") << 10 << QS("399/4");
+    QTest::newRow("percentage, cube") << QS("100+50%³") << 10 << QS("801/8");
+    QTest::newRow("percentage, power") << QS("100+50%^2") << 10 << QS("401/4");
+    QTest::newRow("percentage, reciprocal") << QS("100+50%⁻¹") << 10 << QS("102");
+    QTest::newRow("percentage, root") << QS("100+25%⌄2") << 10 << QS("201/2");
+    QTest::newRow("percentage, square, in parentheses") << QS("2×(100+50%²)") << 10 << QS("401/2");
+    QTest::newRow("percentage, square, then percentage") << QS("100+50%²+10%") << 10 << QS("4411/40");
+    QTest::newRow("percentage, multiplication") << QS("100+50%×2") << 10 << QS("200");
+    QTest::newRow("percentage, modulo") << QS("100+50% mod 7") << 10 << QS("101");
+    QTest::newRow("percentage, twice") << QS("100+50%%") << 10 << QS("201/2");
+    QTest::newRow("percentage, square of the parentheses") << QS("(100+50%)²") << 10 << QS("22500");
     // The sign belongs to the next number only: 8&-4+4 was 8&-(4+4).
     QTest::newRow("sign after and") << QS("8&-4+4") << 10 << QS("0");
     QTest::newRow("sign after or") << QS("8|-4+4") << 10 << QS("8");
