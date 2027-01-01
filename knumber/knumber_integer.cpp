@@ -11,10 +11,14 @@
 #include "knumber_float.h"
 #include "knumber_fraction.h"
 #include "knumber_integer.h"
+#include <QScopeGuard>
 #include <QScopedArrayPointer>
 #include <config-knumber.h>
 
+#include <limits>
 #include <mpfr.h>
+#include <numeric>
+#include <vector>
 
 namespace detail
 {
@@ -827,11 +831,98 @@ KNumberBase *KNumberInteger::conj()
     return this;
 }
 
+// Multiplies the factors by halves, so that the numbers multiplied have about the same size.
+static void product(mpz_t result, const unsigned long *factors, size_t count)
+{
+    if (count <= 16) {
+        mpz_set_ui(result, 1);
+        for (size_t i = 0; i < count; ++i) {
+            mpz_mul_ui(result, result, factors[i]);
+        }
+        return;
+    }
+    mpz_t half;
+    mpz_init(half);
+    product(result, factors, count / 2);
+    product(half, factors + count / 2, count - count / 2);
+    mpz_mul(result, result, half);
+    mpz_clear(half);
+}
+
+// n × (n-1) × … × (n-k+1) ÷ k!, with the division done first, prime by prime: up to 4 times faster than mpz_bin_ui().
+static void binByPrimes(mpz_t result, unsigned long n, unsigned long k)
+{
+    std::vector<unsigned long> factors(k);
+    std::iota(factors.rbegin(), factors.rend(), n - k + 1);
+    std::vector<bool> isComposite(k + 1);
+    for (unsigned long prime = 2; prime <= k; ++prime) {
+        if (isComposite[prime]) {
+            continue;
+        }
+        for (unsigned long i = 2 * prime; i <= k; i += prime) {
+            isComposite[i] = true;
+        }
+        unsigned long power = 0;
+        for (unsigned long i = n % prime; i < k; i += prime) {
+            for (; factors[i] % prime == 0; factors[i] /= prime) {
+                ++power;
+            }
+        }
+        for (unsigned long i = k / prime; i > 0; i /= prime) {
+            power -= i;
+        }
+        factors.insert(factors.end(), power, prime);
+    }
+    size_t count = 0;
+    for (const unsigned long factor : factors) { // as few factors as possible, each one within 64 bits
+        if (count > 0 && factor <= std::numeric_limits<unsigned long>::max() / factors[count - 1]) {
+            factors[count - 1] *= factor;
+        } else {
+            factors[count++] = factor;
+        }
+    }
+    product(result, factors.data(), count);
+}
+
 KNumberBase *KNumberInteger::bin(KNumberBase *rhs)
 {
     if (auto const p = dynamic_cast<KNumberInteger *>(rhs)) {
-        mpz_bin_ui(m_mpz, m_mpz, mpz_get_ui(p->m_mpz));
-        return this;
+        mpz_t k, other;
+        mpz_init_set(k, p->m_mpz);
+        mpz_init(other);
+        const auto clear = qScopeGuard([&k, &other]() {
+            mpz_clears(k, other, nullptr);
+        });
+        const bool isNegative = sign() < 0 && p->isOdd();
+        if (sign() < 0) { // the same as k-n-1 nCm k, but for the sign
+            mpz_sub(m_mpz, k, m_mpz);
+            mpz_sub_ui(m_mpz, m_mpz, 1);
+        }
+        if (mpz_sgn(k) < 0 || mpz_cmp(k, m_mpz) > 0) {
+            mpz_set_ui(m_mpz, 0);
+            return this;
+        }
+        mpz_sub(other, m_mpz, k); // n nCm k is n nCm n-k
+        if (mpz_cmp(other, k) < 0) {
+            mpz_swap(other, k);
+        }
+        if (!mpz_fits_ulong_p(k)) {
+            delete this;
+            return new KNumberError(isNegative ? KNumberError::NegativeInfinity : KNumberError::PositiveInfinity);
+        }
+        const unsigned long small = mpz_get_ui(k);
+        KNumberBase *result = this;
+        if (auto const huge = KNumberFloat::hugeBin(m_mpz, small)) {
+            delete this;
+            result = huge;
+        } else if (mpz_fits_ulong_p(m_mpz) && small > mpz_get_ui(m_mpz) / 16) {
+            mpz_bin_uiui(m_mpz, mpz_get_ui(m_mpz), small); // much faster here, much slower for a smaller k
+        } else if (mpz_fits_ulong_p(m_mpz)) {
+            binByPrimes(m_mpz, mpz_get_ui(m_mpz), small);
+        } else {
+            mpz_bin_ui(m_mpz, m_mpz, small);
+        }
+        return isNegative ? result->neg() : result;
 
     } else if (auto const p = dynamic_cast<KNumberFloat *>(rhs)) {
         delete this;

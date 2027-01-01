@@ -55,6 +55,8 @@ public:
     static constexpr double largestIntegerBits = 1 << 25;
     static bool isHuge(const mpfr_t number);
     bool isHuge() const;
+    // n nCm k, or nullptr if it is small enough to be calculated with all its digits.
+    static KNumberBase *hugeBin(const mpz_t n, unsigned long k);
 
     bool isReal() const override;
     bool isInteger() const override;

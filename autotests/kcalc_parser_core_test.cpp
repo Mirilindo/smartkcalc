@@ -513,6 +513,32 @@ void KCalcParserCoreTest::testHugeNumbers_data()
     QTest::newRow("exponential, too large") << QS("exp(1000000001)") << error << false;
     // A small one keeps more digits than are shown.
     QTest::newRow("exponential, modulo") << QS("exp(100) mod 7") << QS("2.77374192242") << false;
+
+    // Combinations took from seconds to minutes. They keep all their digits up to the same size.
+    QTest::newRow("combinations") << QS("100000000 nCm 50000000") << QS("2.93993805548e+30102995") << true;
+    QTest::newRow("combinations, large exact") << QS("1000000 nCm 500000 mod 1000003") << QS("375001") << false;
+    QTest::newRow("combinations, m small") << QS("100000000 nCm 500000 mod 1000003") << QS("136654") << false;
+    QTest::newRow("combinations, m just over n÷16") << QS("16016 nCm 1002 mod 1000003") << QS("801423") << false;
+    QTest::newRow("combinations, m just under n÷16") << QS("16016 nCm 1001 mod 1000003") << QS("959778") << false;
+    QTest::newRow("combinations, m is 1000") << QS("16016 nCm 1000 mod 1000003") << QS("979940") << false;
+    QTest::newRow("combinations, largest exact") << QS("100000000 nCm 6205398 mod 1000003") << QS("310507") << false;
+    QTest::newRow("combinations, largest exact, m near n÷2") << QS("33554400 nCm 16500048 mod 1000003") << QS("513401") << false;
+    QTest::newRow("combinations, last digit") << QS("100000000 nCm 500000+1-100000000 nCm 500000") << QS("1") << false;
+    QTest::newRow("combinations, smallest rounded") << QS("100000000 nCm 6205399") << QS("1.64393191168e+10100910") << true;
+    QTest::newRow("combinations, smallest rounded, modulo") << QS("100000000 nCm 6205399 mod 1000003") << error << false;
+    QTest::newRow("combinations, n beyond 64 bits") << QS("100000000000000000000 nCm 800000") << QS("1.75911435367e+11624960") << true;
+    QTest::newRow("combinations, n far larger") << QS("2^1000 nCm 40000") << QS("3.20672283766e+11874486") << true;
+    QTest::newRow("combinations, n with 600000 digits") << QS("2^2000000 nCm 3") << QS("1.56975775329e+1806179") << false;
+    QTest::newRow("combinations, n-m small") << QS("100000000000000000000 nCm 99999999999999999997") << QS("1.66666666667e+59") << false;
+    QTest::newRow("combinations, too large") << QS("1180591620717411303424 nCm 590295810358705651712") << error << false;
+    QTest::newRow("combinations, n negative, rounded") << QS("(0-100000000) nCm 50000001") << QS("-6.05413255223e+41465184") << true;
+    QTest::newRow("combinations, n negative, m odd") << QS("(0-5) nCm 3") << QS("-35") << false;
+    QTest::newRow("combinations, n negative, m even") << QS("(0-5) nCm 2") << QS("15") << false;
+    QTest::newRow("combinations, m above n") << QS("5 nCm 7") << QS("0") << false;
+    // The sign of m was ignored, and only its last 64 bits were read.
+    QTest::newRow("combinations, m negative") << QS("5 nCm (0-2)") << QS("0") << false;
+    QTest::newRow("combinations, both negative") << QS("(0-5) nCm (0-2)") << QS("0") << false;
+    QTest::newRow("combinations, m beyond 64 bits") << QS("20 nCm 18446744073709551618") << QS("0") << false;
 }
 
 void KCalcParserCoreTest::testHugeNumbers()
@@ -550,7 +576,7 @@ void KCalcParserCoreTest::testHugeNumbers()
     }
     parser.setTrigonometricMode(KCalcParser::Degrees);
 
-    if (isRounded && input.startsWith(QS("9^9^9"))) { // the last 64 bits are not known
+    if (isRounded && (input.startsWith(QS("9^9^9")) || input.startsWith(QS("100000000 nCm")))) { // the last 64 bits are not known
         core.setIntegersOnly(true);
         const CalcEngine::ResultCode code = core.calculate(token_Queue_, errorIndex);
         core.setIntegersOnly(false);

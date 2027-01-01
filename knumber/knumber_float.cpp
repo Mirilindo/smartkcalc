@@ -681,6 +681,38 @@ qint64 KNumberFloat::toInt64() const
     return KNumberInteger(this).toInt64();
 }
 
+KNumberBase *KNumberFloat::hugeBin(const mpz_t n, unsigned long k)
+{
+    // exp(ln(n! / (n-k)!) - ln(k!)), with the digits that the subtractions lose.
+    const auto wanted = static_cast<size_t>(mpfr_get_default_prec());
+    const size_t digits = mpz_sizeinbase(n, 2);
+    const bool isFar = digits > wanted + 2 * 64; // n! / (n-k)! is then n^k
+    mpfr_t result, term;
+    mpfr_inits2(static_cast<mpfr_prec_t>(wanted + 64 + (isFar ? 64 : digits)), result, term, nullptr);
+    mpfr_set_z(result, n, rounding_mode);
+    if (isFar) {
+        mpfr_log(result, result, rounding_mode);
+        mpfr_mul_ui(result, result, k, rounding_mode);
+    } else {
+        mpfr_add_ui(term, result, 1, rounding_mode);
+        mpfr_sub_ui(result, term, k, rounding_mode);
+        mpfr_lngamma(term, term, rounding_mode);
+        mpfr_lngamma(result, result, rounding_mode);
+        mpfr_sub(result, term, result, rounding_mode);
+    }
+    mpfr_set_ui(term, k, rounding_mode);
+    mpfr_add_ui(term, term, 1, rounding_mode);
+    mpfr_lngamma(term, term, rounding_mode);
+    mpfr_sub(result, result, term, rounding_mode);
+    mpfr_exp(result, result, rounding_mode);
+
+    // The margin is the one of KNumberInteger::isPowerHuge().
+    const bool isSmall = mpfr_regular_p(result) && mpfr_get_exp(result) <= largestIntegerBits + 64;
+    auto f = isSmall ? nullptr : new KNumberFloat(result);
+    mpfr_clears(result, term, nullptr);
+    return f ? f->execute_mpfr_func<::mpfr_abs>() : nullptr; // an error if it is out of range
+}
+
 KNumberBase *KNumberFloat::bin(KNumberBase *rhs)
 {
     Q_UNUSED(rhs);
