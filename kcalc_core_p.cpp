@@ -512,6 +512,10 @@ KNumber CalcEngineP::gamma(const KNumber &input)
         return KNumber::NaN;
     }
 
+    if (input.type() == KNumber::TypeInteger) {
+        return (input - KNumber::One).factorial(); // exact, the gamma function is rounded
+    }
+
     return input.tgamma();
 }
 

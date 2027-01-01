@@ -173,6 +173,13 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("even root") << QS("(-4)⌄2") << 10 << QS("2i");
     QTest::newRow("fractional root") << QS("(-4)⌄0.5") << 10 << QS("16");
     QTest::newRow("power, not a root") << QS("(-26)^(1÷3)") << 10 << QS("1.4812480342+2.56559685385i");
+    // The gamma function of an integer is a factorial, so it is exact.
+    QTest::newRow("gamma, modulo") << QS("Γ(29)mod82") << 10 << QS("48");
+    QTest::newRow("gamma, modulo, larger") << QS("Γ(47)mod77") << 10 << QS("0");
+    QTest::newRow("gamma, last digits") << QS("Γ(40)-39!+1") << 10 << QS("1");
+    QTest::newRow("gamma, one") << QS("Γ(1)") << 10 << QS("1");
+    QTest::newRow("gamma, decimals") << QS("Γ(0.5)") << 10 << QS("1.77245385091");
+    QTest::newRow("gamma, negative decimals") << QS("Γ(-1.5)") << 10 << QS("2.36327180121");
     QTest::newRow("exp10 test") << QS("5⏨2") << 10 << QS("500");
     // What follows is part of the exponent, as it is with 10^ and exp(.
     QTest::newRow("exp10, square") << QS("⏨3²") << 10 << QS("1000000000");
