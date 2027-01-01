@@ -64,6 +64,7 @@ private Q_SLOTS:
     void regroupDigits();
 
 private:
+    QString groupedText() const;
     void groupValues(Group group);
     bool isMultiplied(int end) const;
 

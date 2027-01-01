@@ -13,6 +13,7 @@
 #include "../kcalc.h"
 #include "../kcalc_bitset.h"
 #include "../kcalc_input_display.h"
+#include "../kcalc_number_format.h"
 #include "../kcalc_settings.h"
 
 #include <KAboutData>
@@ -2049,6 +2050,59 @@ private Q_SLOTS:
         click(QS("decButton"));
     }
 
+    // Ctrl+Z only took a grouping space away, which came back at once: 1 234 567 stayed forever.
+    void testUndoGoesThroughTheGrouping_data()
+    {
+        QTest::addColumn<QString>("typed");
+        QTest::addColumn<QStringList>("undone"); // before the empty line
+        QTest::newRow("3 digits") << QS("123") << QStringList();
+        QTest::newRow("4 digits") << QS("1234") << QStringList();
+        QTest::newRow("7 digits") << QS("1234567") << QStringList();
+        QTest::newRow("decimals") << QS("1234567,125") << QStringList();
+        QTest::newRow("expression") << QS("12345+6789") << QStringList{QS("12 345")};
+        QTest::newRow("longer expression") << QS("1234+5678*91011") << QStringList{QS("1 234+5 678"), QS("1 234")};
+    }
+
+    void testUndoGoesThroughTheGrouping()
+    {
+        QFETCH(const QString, typed);
+        QFETCH(const QStringList, undone);
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        const auto press = [this](Qt::KeyboardModifiers modifiers) {
+            QTest::keyClick(m_calc->windowHandle(), Qt::Key_Z, modifiers);
+        };
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        input->reset(true);
+        activate(m_calc.get());
+        input->setFocus();
+        QTest::keyClicks(input, typed);
+        const QString line = input->text();
+
+        for (const QString &expected : undone + QStringList{QString()}) {
+            press(Qt::ControlModifier);
+            QCOMPARE(input->text(), expected);
+        }
+        for (int i = 0; i < typed.length() && input->text() != line; ++i) {
+            const QString before = input->text();
+            press(Qt::ControlModifier | Qt::ShiftModifier);
+            QVERIFY(input->text().length() > before.length());
+            QCOMPARE(KCalcNumberFormatter::groupDecimalExpression(input->text()), input->text());
+        }
+        QCOMPARE(input->text(), line);
+
+        press(Qt::ControlModifier);
+        QTest::keyClicks(input, QS("7")); // goes on where it was
+        QCOMPARE(KCalcNumberFormatter::stripGrouping(input->text()), KCalcNumberFormatter::stripGrouping(undone.value(0)) + QS("7"));
+
+        input->reset(true);
+        input->insert(QS("1234+5"));
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        press(Qt::ControlModifier);
+        QCOMPARE(input->text(), QS("1 234+5"));
+        QVERIFY(!input->hasSelectedText()); // the next key would replace it
+        input->reset(true);
+    }
+
     // The result was removed, as if the angle unit could change it.
     void testTheAngleUnitKeepsTheResult()
     {
@@ -2104,6 +2158,10 @@ private Q_SLOTS:
         QCOMPARE(result->text(), QS("39"));
         QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
         QCOMPARE(result->text(), QS("27"));
+        input->undoCalculation(); // not 94 435 851 303 939, which was in decimal
+        QCOMPARE(input->text(), QString());
+        input->insert(QS("27"));
+        click("pbEqual");
         click("pb5"); // a digit starts a new number, as after =
         QCOMPARE(input->text(), QS("5"));
         click("pbAllClear");

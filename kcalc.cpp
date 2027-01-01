@@ -1073,6 +1073,7 @@ void KCalculator::slotBaseSelected()
         value.enqueue(KCalcToken(*result));
         int errorIndex = 0;
         if (m_core.calculate(value, errorIndex) == CalcEngine::ResultCode::Success) {
+            input_display->reset(true); // undoing would bring the same digits back, in the wrong base
             updateDisplay(UpdateFromCore);
             const KNumber amount = calc_display->getAmount();
             m_resultNote = calc_display->statusText(0);

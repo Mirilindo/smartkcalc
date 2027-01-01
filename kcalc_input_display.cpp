@@ -467,28 +467,39 @@ void KCalcInputDisplay::keyPressEvent(QKeyEvent *event)
 
 //------------------------------------------------------------------------------
 // Name: undoCalculation
-// Desc:
+// Desc: a space put between the digits is a step of its own for QLineEdit. It is not one for the
+//       user, and regroupDigits() would put it back at once: go on to a line that needs no change.
+//       The digits of a number go together, as they do in a short one without spaces.
 //------------------------------------------------------------------------------
 void KCalcInputDisplay::undoCalculation()
 {
-    QLineEdit::undo();
-    if (this->isUndoAvailable() && text().isEmpty()) {
+    static const QRegularExpression inNumber(QStringLiteral("[\\dA-F.,]$"));
+    const QString before = KCalcNumberFormatter::stripGrouping(text());
+    const auto isCutNumber = [&before, this]() {
+        const QString now = KCalcNumberFormatter::stripGrouping(text());
+        return now.contains(inNumber) && before.startsWith(now) && before.first(qMin(now.length() + 1, before.length())).contains(inNumber);
+    };
+
+    m_reformatting = true;
+    do {
         QLineEdit::undo();
-        QLineEdit::deselect();
-    }
+    } while (isUndoAvailable() && (text().isEmpty() || text() != groupedText() || isCutNumber()));
+    m_reformatting = false;
+    QLineEdit::deselect();
 }
 
 //------------------------------------------------------------------------------
 // Name: redoCalculation
-// Desc:
+// Desc: see undoCalculation()
 //------------------------------------------------------------------------------
 void KCalcInputDisplay::redoCalculation()
 {
-    QLineEdit::redo();
-    if (this->isRedoAvailable() && text().isEmpty()) {
+    m_reformatting = true;
+    do {
         QLineEdit::redo();
-        QLineEdit::deselect();
-    }
+    } while (isRedoAvailable() && (text().isEmpty() || text() != groupedText()));
+    m_reformatting = false;
+    QLineEdit::deselect();
 }
 
 //------------------------------------------------------------------------------
@@ -524,6 +535,18 @@ void KCalcInputDisplay::setNumberBase(int base)
 }
 
 //------------------------------------------------------------------------------
+// Name: groupedText
+// Desc: the line as regroupDigits() leaves it. Outside base 10 there is nothing to group -- but
+//       the separators left over from decimal input must still go, or a base switch would leave
+//       them in place and the parser would read the literal as two numbers ("1 234" typed in
+//       Dec, then ABCD appended in Hex).
+//------------------------------------------------------------------------------
+QString KCalcInputDisplay::groupedText() const
+{
+    return m_numberBase == 10 ? KCalcNumberFormatter::groupDecimalExpression(text()) : KCalcNumberFormatter::stripGrouping(text());
+}
+
+//------------------------------------------------------------------------------
 // Name: regroupDigits
 // Desc: keeps every decimal number literal in the (possibly multi-number)
 //       expression grouped by thousands while the user types, using a minimal
@@ -537,11 +560,7 @@ void KCalcInputDisplay::regroupDigits()
     }
 
     const QString rawText = text();
-    // Outside base 10 there is nothing to group -- but the separators left over from decimal
-    // input must still go, or a base switch would leave them in place and the parser would
-    // read the literal as two numbers ("1 234" typed in Dec, then ABCD appended in Hex).
-    const QString formatted = m_numberBase == 10 ? KCalcNumberFormatter::groupDecimalExpression(rawText) //
-                                                 : KCalcNumberFormatter::stripGrouping(rawText);
+    const QString formatted = groupedText();
     if (formatted == rawText) {
         return;
     }
