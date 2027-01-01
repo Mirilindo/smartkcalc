@@ -2113,6 +2113,7 @@ private Q_SLOTS:
         QTest::addColumn<QString>("expected");
         QTest::newRow("sin(pi)") << QS("sin(π)") << QS("0");
         QTest::newRow("sin(-2pi)") << QS("sin(-2π)") << QS("0");
+        QTest::newRow("sin(pi), by roots") << QS("sin(∛(∛(π))^9)") << QS("0");
         QTest::newRow("sin(3pi)") << QS("sin(3π)") << QS("0");
         QTest::newRow("sin(1000000pi)") << QS("sin(1000000π)") << QS("0");
         QTest::newRow("cos(pi/2)") << QS("cos(π/2)") << QS("0");
@@ -2120,7 +2121,19 @@ private Q_SLOTS:
         QTest::newRow("tan(pi/2)") << QS("tan(π/2)") << QS("Math error");
         QTest::newRow("asin") << QS("cos(asin(1))") << QS("0");
         QTest::newRow("typed") << QS("sin(3,141592653589793238462643383279502884197)") << QS("0");
+        // complex numbers, where it is one of the two parts
+        QTest::newRow("tan(asin(2))") << QS("tan(asin(2))") << QS("1,15470053838i");
+        QTest::newRow("sin(asin(2))") << QS("sin(asin(2))") << QS("2");
+        QTest::newRow("exp(i*pi)") << QS("exp(i*π)") << QS("-1");
+        QTest::newRow("exp(i*pi/2)") << QS("exp(i*π/2)") << QS("i");
+        QTest::newRow("sinh(i*pi)") << QS("sinh(i*π)") << QS("0");
+        QTest::newRow("cosh(i*pi/2)") << QS("cosh(i*π/2)") << QS("0");
+        QTest::newRow("tanh(i*pi)") << QS("tanh(i*π)") << QS("0");
+        QTest::newRow("tanh(i*pi/2)") << QS("tanh(i*π/2)") << QS("Math error");
         // really that small
+        QTest::newRow("small exponent") << QS("exp(1e-40i)") << QS("1+1e-40i");
+        QTest::newRow("small result") << QS("exp(-100+i)") << QS("2,00996562785e-44+3,1303359951e-44i");
+        QTest::newRow("small part") << QS("sin(2+1e-50i)") << QS("0,909297426826-4,16146836547e-51i");
         QTest::newRow("small angle") << QS("sin(1e-50)") << QS("1e-50");
         QTest::newRow("close to pi") << QS("sin(π+1e-20)") << QS("-1e-20");
         QTest::newRow("21 digits") << QS("sin(3,14159265358979323846)") << QS("2,64338327951e-21");

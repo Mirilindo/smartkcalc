@@ -865,32 +865,66 @@ KNumber KNumber::pow(const KNumber &x) const
     if (auto const p = dynamic_cast<detail::KNumberFloat *>(z.m_value); p && mpfr_inf_p(p->m_mpfr)) {
         return p->sign() > 0 ? PosInfinity : NegInfinity; // too large even for a rounded number
     }
-    return z;
-}
-
-KNumber KNumber::sinOrCos(detail::KNumberBase *(detail::KNumberBase::*function)()) const
-{
-    KNumber z(*this);
-    z.m_value = (z.m_value->*function)();
-    z.simplify();
-
-    // Pi is rounded, so its sine is not 0 but what the rounding took away, and the same goes for
-    // everything calculated from it. A result that small next to the angle has no right digit.
-    constexpr qint64 lastBits = 10;
-    if ((type() == TypeFloat || type() == TypeFraction) && bits() - z.bits() > mpfr_get_default_prec() - lastBits) {
-        return Zero;
+    if (x.type() == TypeComplex) {
+        z.removeResidue(x, ln() * z);
     }
     return z;
 }
 
+// Pi is rounded, so its sine is not 0 but what the rounding took away, and the same goes for
+// everything calculated from it, like the imaginary part of exp(iπ). A part of the result that is
+// not clearly larger than the error of the argument, times the derivative, has no right digit: it
+// is 0. The sizes are in bits.
+void KNumber::removeResidue(const KNumber &argument, const KNumber &derivative)
+{
+    if (argument.type() == TypeInteger || (type() != TypeFloat && type() != TypeComplex)) {
+        return;
+    }
+    const auto size = [](const KNumber &part) {
+        return part.m_value->isZero() ? -(qint64(1) << 60) : part.bits();
+    };
+    constexpr qint64 lastBits = 10;
+    const qint64 accuracy = mpfr_get_default_prec() - lastBits;
+    const qint64 re = size(argument.realPart()) - accuracy;
+    const qint64 im = size(argument.imaginaryPart()) - accuracy;
+    const qint64 derivativeRe = size(derivative.realPart());
+    const qint64 derivativeIm = size(derivative.imaginaryPart());
+    const qint64 errorRe = qMax(derivativeRe + re, derivativeIm + im);
+    const qint64 errorIm = qMax(derivativeIm + re, derivativeRe + im);
+
+    if (auto const p = dynamic_cast<detail::KNumberComplex *>(m_value)) {
+        if (size(realPart()) < errorRe) {
+            mpfr_set_zero(mpc_realref(p->m_mpc), 1);
+        }
+        if (size(imaginaryPart()) < errorIm) {
+            mpfr_set_zero(mpc_imagref(p->m_mpc), 1);
+        }
+        simplify();
+    } else if (size(*this) < errorRe) {
+        *this = Zero;
+    }
+}
+
 KNumber KNumber::sin() const
 {
-    return sinOrCos(&detail::KNumberBase::sin);
+    KNumber z(*this);
+    z.m_value = z.m_value->sin();
+    z.simplify();
+    KNumber derivative(*this);
+    derivative.m_value = derivative.m_value->cos();
+    z.removeResidue(*this, derivative);
+    return z;
 }
 
 KNumber KNumber::cos() const
 {
-    return sinOrCos(&detail::KNumberBase::cos);
+    KNumber z(*this);
+    z.m_value = z.m_value->cos();
+    z.simplify();
+    KNumber derivative(*this);
+    derivative.m_value = derivative.m_value->sin();
+    z.removeResidue(*this, derivative);
+    return z;
 }
 
 KNumber KNumber::tan() const
@@ -941,6 +975,9 @@ KNumber KNumber::sinh() const
     KNumber z(*this);
     z.m_value = z.m_value->sinh();
     z.simplify();
+    KNumber derivative(*this);
+    derivative.m_value = derivative.m_value->cosh();
+    z.removeResidue(*this, derivative);
     return z;
 }
 
@@ -949,14 +986,21 @@ KNumber KNumber::cosh() const
     KNumber z(*this);
     z.m_value = z.m_value->cosh();
     z.simplify();
+    KNumber derivative(*this);
+    derivative.m_value = derivative.m_value->sinh();
+    z.removeResidue(*this, derivative);
     return z;
 }
 
 KNumber KNumber::tanh() const
 {
+    if (type() == TypeComplex && cosh() == Zero) {
+        return NaN; // like tan(π/2)
+    }
     KNumber z(*this);
     z.m_value = z.m_value->tanh();
     z.simplify();
+    z.removeResidue(*this, One - z * z);
     return z;
 }
 
