@@ -836,7 +836,16 @@ int KCalcParser::loadConstants(const QDomDocument &doc)
 bool KCalcParser::constantSymbolToValue(const QString &constantSymbol)
 {
     if (m_constants.contains(constantSymbol)) {
-        m_tokenKNumber = m_constants.value(constantSymbol);
+        // The list has less than 40 digits, and more can be displayed.
+        if (constantSymbol == piStr) {
+            m_tokenKNumber = KNumber::piDigits();
+        } else if (constantSymbol == eStr) {
+            m_tokenKNumber = KNumber::eulerDigits();
+        } else if (constantSymbol == QStringLiteral("φ")) {
+            m_tokenKNumber = KNumber::goldenRatioDigits();
+        } else {
+            m_tokenKNumber = m_constants.value(constantSymbol);
+        }
         m_inputHasConstants = true;
         return true;
     }

@@ -200,26 +200,49 @@ void KNumber::setDefaultFloatOutput(bool x)
     detail::KNumberFraction::setDefaultFractionalOutput(!x);
 }
 
+// 230 digits are written below: up to 200 are displayed, and the calculations have 20 more. They are
+// cut a little after the ones the precision can hold, as the others would only slow down the
+// calculations that keep a fraction exact.
+static QString usefulDigits(const char *digits)
+{
+    const auto needed = static_cast<int>(::ceil(static_cast<double>(mpfr_get_default_prec()) * M_LN2 / M_LN10)) + 10;
+    return QString::fromLatin1(digits).left(needed + 1); // and the point
+}
+
+QString KNumber::piDigits()
+{
+    return usefulDigits(
+        "3.14159265358979323846264338327950288419716939937510582097494459230781640628620899862803482534211706"
+        "7982148086513282306647093844609550582231725359408128481117450284102701938521105559644622948954930381"
+        "9644288109756659334461284756482");
+}
+
+QString KNumber::eulerDigits()
+{
+    return usefulDigits(
+        "2.71828182845904523536028747135266249775724709369995957496696762772407663035354759457138217852516642"
+        "7427466391932003059921817413596629043572900334295260595630738132328627943490763233829880753195251019"
+        "0115738341879307021540891499348");
+}
+
+QString KNumber::goldenRatioDigits()
+{
+    return usefulDigits(
+        "1.61803398874989484820458683436563811772030917980576286213544862270526046281890244970720720418939113"
+        "7484754088075386891752126633862223536931793180060766726354433389086595939582905638322661319928290267"
+        "8806752087668925017116962070322");
+}
+
 KNumber KNumber::Pi()
 {
-    // TODO: after 4.10 release:
-    //       create a new constructor which works just like the normal QString
-    //       accepting constructor, but allows us to specify separator
-    //       characters, this will allow things to be done slightly more
-    // efficiently
-    QString s(QStringLiteral("3.141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117068"));
+    QString s = piDigits();
     s.replace(QLatin1Char('.'), DecimalSeparator);
     return KNumber(s);
 }
 
 KNumber KNumber::Euler()
 {
-    // TODO: after 4.10 release:
-    //       create a new constructor which works just like the normal QString
-    //       accepting constructor, but allows us to specify separator
-    //       characters, this will allow things to be done slightly more
-    // efficiently
-    QString s(QStringLiteral("2.7182818284590452353602874713526624977572470936999595749669676277240766303535475945713821785251664274"));
+    QString s = eulerDigits();
     s.replace(QLatin1Char('.'), DecimalSeparator);
     return KNumber(s);
 }

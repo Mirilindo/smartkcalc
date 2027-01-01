@@ -2141,6 +2141,44 @@ private Q_SLOTS:
         QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
     }
 
+    // They came from a list with less than 40 digits, and up to 200 can be displayed.
+    void testMathematicalConstantsHaveEnoughDigits_data()
+    {
+        QTest::addColumn<int>("digits");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("pi") << 50 << QS("π") << QS("3,1415926535897932384626433832795028841971693993751");
+        QTest::newRow("e") << 50 << QS("e") << QS("2,7182818284590452353602874713526624977572470937");
+        QTest::newRow("golden ratio") << 50 << QS("φ") << QS("1,6180339887498948482045868343656381177203091798058");
+        QTest::newRow("sin(pi), 50 digits") << 50 << QS("sin(π)") << QS("0");
+        QTest::newRow("sin(pi), 200 digits") << 200 << QS("sin(π)") << QS("0");
+        QTest::newRow("golden ratio, 200 digits") << 200 << QS("φ²-φ") << QS("1");
+        QTest::newRow("ln(e), 200 digits") << 200 << QS("ln(e)") << QS("1");
+        QTest::newRow("default") << 12 << QS("π") << QS("3,14159265359");
+    }
+
+    void testMathematicalConstantsHaveEnoughDigits()
+    {
+        QFETCH(const int, digits);
+        QFETCH(const QString, line);
+        QFETCH(const QString, expected);
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        const auto before = KCalcSettings::precision();
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        KCalcSettings::setPrecision(digits);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "updateSettings"));
+        m_calc->findChild<QAbstractButton *>(QS("radRadio"))->click();
+        input->reset(true);
+        input->insert(line);
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        const QString result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        m_calc->findChild<QAbstractButton *>(QS("degRadio"))->click();
+        input->reset(true);
+        KCalcSettings::setPrecision(before);
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "updateSettings"));
+        QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
+    }
+
     // Typed in the line, = was written there and skipped by the calculation: 2+3=7 gave 23.
     void testEqualTypedInTheLineCalculates()
     {

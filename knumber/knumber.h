@@ -46,6 +46,10 @@ public:
 
     static KNumber Pi();
     static KNumber Euler();
+    // As text, with a point, and as many digits as the precision needs.
+    static QString piDigits();
+    static QString eulerDigits();
+    static QString goldenRatioDigits();
 
     // construction/destruction
     KNumber();
