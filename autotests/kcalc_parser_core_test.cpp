@@ -510,6 +510,20 @@ void KCalcParserCoreTest::testHugeNumbers_data()
     QTest::newRow("fraction") << QS("(1÷3)^9^9") << QS("1.52832184466e-184846550") << true;
     QTest::newRow("power of ten") << QS("10^999999999") << QS("1e+999999999") << true;
     QTest::newRow("one") << QS("1^9^9") << QS("1") << false;
+    // Above an exponent of 1000000000, everything was an error.
+    QTest::newRow("one, huge exponent") << QS("1^9999999999") << QS("1") << false;
+    QTest::newRow("one, huge negative exponent") << QS("1^-9999999999") << QS("1") << false;
+    QTest::newRow("one, huge exponent with decimals") << QS("1^9999999999.5") << QS("1") << false;
+    QTest::newRow("zero, huge exponent") << QS("0^9999999999") << QS("0") << false;
+    QTest::newRow("zero, huge negative exponent") << QS("0^-9999999999") << error << false;
+    QTest::newRow("minus one, huge odd exponent") << QS("(0-1)^9999999999") << QS("-1") << false;
+    QTest::newRow("minus one, huge even exponent") << QS("(0-1)^10000000000") << QS("1") << false;
+    QTest::newRow("minus one, huge negative exponent") << QS("(0-1)^-9999999999") << QS("-1") << false;
+    QTest::newRow("minus one, huge exponent with decimals") << QS("(0-1)^9999999999.5") << error << false;
+    QTest::newRow("minus one, huge rounded exponent") << QS("(0-1)^(9^9^9)") << error << false;
+    QTest::newRow("almost one, huge exponent") << QS("(1+√2×10^-40)^10^40") << error << false; // 4.11, not 1
+    QTest::newRow("one, largest exponent") << QS("1^9223372036854775807") << QS("1") << false;
+    QTest::newRow("two, huge exponent") << QS("2^9999999999") << error << false;
     QTest::newRow("minus one") << QS("(0-1)^9^9") << QS("-1") << false;
     QTest::newRow("zero") << QS("0^9^9") << QS("0") << false;
     QTest::newRow("divided") << QS("9^9^9÷9") << QS("4.75694192417e+369693098") << true;

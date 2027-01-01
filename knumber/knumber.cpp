@@ -823,6 +823,15 @@ KNumber KNumber::pow(const KNumber &x) const
         // number much bigger than this tend to crash GMP with
         // an abort
         if (x.abs() > KNumber(QStringLiteral("1000000000")) && x.type() != TypeError) {
+            // These never grow. Above 64 bits, the rounding of a 1 that is not exactly 1 would count.
+            if (x.bits() < 64 && x.type() != TypeComplex) {
+                if (*this == Zero || *this == One) {
+                    return *this;
+                }
+                if (*this == NegOne && x.type() == TypeInteger) {
+                    return x % KNumber(2) == Zero ? One : NegOne;
+                }
+            }
             return PosInfinity;
         }
     }
