@@ -1783,6 +1783,9 @@ private Q_SLOTS:
         QTest::newRow("exponent with a comma") << QS("5 EE 2 Period 5") << QS("5e2,5") << QS("Syntax error");
         // The other key keeps its own sign.
         QTest::newRow("10 to the power of x") << QS("1 Division 2 Shift Log 3") << QS("1÷2⏨3") << QS("500");
+        QTest::newRow("10 to the power of x, square") << QS("Shift Log 3 Square") << QS("⏨3²") << QS("1000000000");
+        QTest::newRow("10 to the power of x, sign") << QS("Shift Log PlusMinus 3") << QS("⏨-3") << QS("0,001");
+        QTest::newRow("exponent, square") << QS("3 EE 8 Square") << QS("3e8²") << QS("9e+16");
     }
 
     void testExponentKeyMakesOneNumber()

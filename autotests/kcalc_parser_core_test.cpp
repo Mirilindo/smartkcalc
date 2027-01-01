@@ -165,6 +165,15 @@ void KCalcParserCoreTest::testParserCore_data()
 
     QTest::newRow("exp test") << QS("exp(1)") << 10 << QS("2.71828182846");
     QTest::newRow("exp10 test") << QS("5⏨2") << 10 << QS("500");
+    // What follows is part of the exponent, as it is with 10^ and exp(.
+    QTest::newRow("exp10, square") << QS("⏨3²") << 10 << QS("1000000000");
+    QTest::newRow("exp10, factorial") << QS("⏨3!") << 10 << QS("1000000");
+    QTest::newRow("exp10, power") << QS("⏨3^2") << 10 << QS("1000000000");
+    QTest::newRow("exp10, number before") << QS("3⏨2²") << 10 << QS("30000");
+    QTest::newRow("exp10, negative") << QS("5⏨-2") << 10 << QS("1/20");
+    QTest::newRow("exp10, division") << QS("1÷2⏨3+1") << 10 << QS("501");
+    QTest::newRow("exp10, in a power") << QS("2^⏨1") << 10 << QS("1024");
+    QTest::newRow("exp10, twice") << QS("⏨⏨1") << 10 << QS("10000000000");
 
     QTest::newRow("- test 1") << QS("-590") << 10 << QS("-590");
     QTest::newRow("- test 2") << QS("-1cos(45)") << 10 << QS("-0.707106781187");
