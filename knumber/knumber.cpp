@@ -79,6 +79,11 @@ void increment(QString &str, int position)
     }
 }
 
+QString exponent(qint64 value)
+{
+    return QStringLiteral("e%1%2").arg(QLatin1Char(value < 0 ? '-' : '+')).arg(qAbs(value), 2, 10, QLatin1Char('0'));
+}
+
 void round(QString &str, int precision, const QString &decimalSeparator)
 {
     int decimalSymbolPos = str.indexOf(decimalSeparator);
@@ -104,7 +109,7 @@ void round(QString &str, int precision, const QString &decimalSeparator)
                 increment(str, desiredLength - 1);
             }
             decimalSymbolPos = str.indexOf(decimalSeparator);
-            str.truncate(decimalSymbolPos + precision + 1);
+            str.truncate(precision > 0 ? decimalSymbolPos + precision + 1 : decimalSymbolPos);
         }
     }
 }
@@ -136,6 +141,12 @@ QString KNumber::round(const QString &s, int precision) const
     }
 
     impl::round(mantString, precision, KNumber::decimalSeparator());
+
+    // 9.999e+20 is 1.00e+21, not 10.00e+20
+    if (!expString.isEmpty() && mantString.startsWith(QLatin1String("10"))) {
+        mantString.remove(1, 1);
+        expString = impl::exponent(QStringView(expString).mid(1).toLongLong() + 1);
+    }
 
     if (neg) {
         mantString.prepend(QLatin1Char('-'));
@@ -683,6 +694,35 @@ QString KNumber::toQString(int width, int precision) const
     } else {
         return s;
     }
+}
+
+QString KNumber::toScientificQString(int width, int precision) const
+{
+    const QString number = toQString(width);
+    const bool isNegative = number.startsWith(QLatin1Char('-'));
+    QString digits = number.mid(isNegative ? 1 : 0);
+
+    int point = digits.indexOf(DecimalSeparator);
+    if (point < 0) {
+        point = digits.length();
+    } else {
+        digits.remove(point, DecimalSeparator.length());
+    }
+
+    static const QRegularExpression significantDigits(QStringLiteral("^0*([1-9]\\d*?)0*$"));
+    const QRegularExpressionMatch match = significantDigits.match(digits);
+    if (!match.hasMatch()) { // zero, complex, infinite or already 1e+20
+        return toQString(width, precision);
+    }
+
+    QString result = match.captured(1);
+    if (result.length() > 1) {
+        result.insert(1, DecimalSeparator);
+    }
+    if (isNegative) {
+        result.prepend(QLatin1Char('-'));
+    }
+    return round(result + impl::exponent(point - match.capturedStart(1) - 1), precision);
 }
 
 void KNumber::localizeDecimalSeparator(QString &knumber)

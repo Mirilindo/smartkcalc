@@ -1569,6 +1569,56 @@ private Q_SLOTS:
         m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
     }
 
+    // One digit was lost in 57.5105, 0.5 was not in scientific notation and 3.5+2i showed 0.
+    void testForceScientificNotation()
+    {
+        KCalcSettings::setForceScientificNotation(true);
+        KCalcSettings::setFixedPrecision(2);
+        const auto restore = qScopeGuard([] {
+            KCalcSettings::setForceScientificNotation(false);
+            KCalcSettings::setFixed(false);
+            KCalcSettings::setFixedPrecision(2);
+        });
+        KCalcDisplay display;
+        const auto shown = [&display](const KNumber &number) {
+            display.setAmount(number);
+            return display.text().remove(QChar(0x202F));
+        };
+        const KNumber third = KNumber(1) / KNumber(3);
+
+        display.changeSettings();
+        QCOMPARE(shown(KNumber(QS("57,5105"))), QS("5,75105e+01"));
+        QCOMPARE(shown(KNumber(QS("-57,5105"))), QS("-5,75105e+01"));
+        QCOMPARE(shown(KNumber(QS("10,01"))), QS("1,001e+01"));
+        QCOMPARE(shown(KNumber(1) / KNumber(7)), QS("1,42857142857e-01"));
+        QCOMPARE(shown(KNumber(QS("0,5"))), QS("5e-01"));
+        QCOMPARE(shown(KNumber(QS("-0,00105"))), QS("-1,05e-03"));
+        QCOMPARE(shown(KNumber(5)), QS("5e+00"));
+        QCOMPARE(shown(KNumber(1200)), QS("1,2e+03"));
+        QCOMPARE(shown(KNumber(0)), QS("0"));
+        QCOMPARE(shown(KNumber(QS("1e100"))), QS("1e+100"));
+        QCOMPARE(shown(KNumber(QS("3,5")) + KNumber(2) * KNumber(-1).sqrt()), QS("3,5+2i"));
+        QCOMPARE(shown(KNumber::PosInfinity), QS("inf"));
+
+        KCalcSettings::setFixed(true);
+        display.changeSettings();
+        QCOMPARE(shown(KNumber(QS("57,5105"))), QS("5,75e+01"));
+        QCOMPARE(shown(KNumber(QS("0,001"))), QS("1,00e-03"));
+        QCOMPARE(shown(third), QS("3,33e-01"));
+        QCOMPARE(shown(KNumber(QS("99,96"))), QS("1,00e+02")); // not 10,00e+01
+        QCOMPARE(shown(KNumber(QS("-0,09996"))), QS("-1,00e-01"));
+
+        KCalcSettings::setForceScientificNotation(false);
+        QCOMPARE(shown(KNumber(QS("57,5105"))), QS("57,51"));
+        QCOMPARE(shown(KNumber(QS("9,9996e20"))), QS("1,00e+21"));
+
+        KCalcSettings::setFixedPrecision(0);
+        display.changeSettings();
+        QCOMPARE(shown(KNumber(QS("57,5105"))), QS("58")); // not 58,
+        KCalcSettings::setForceScientificNotation(true);
+        QCOMPARE(shown(KNumber(QS("57,5105"))), QS("6e+01"));
+    }
+
     void testSignAfterBitwiseKeys()
     {
         QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));

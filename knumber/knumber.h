@@ -97,6 +97,8 @@ public:
     KNumber imaginaryPart() const;
 
     QString toQString(int width = -1, int precision = -1) const;
+    // The same, always as 5.75e+01. Zero and complex numbers do not change.
+    QString toScientificQString(int width, int precision = -1) const;
     // Too large for all its digits (10 million at most): only the first ones are known, so that
     // neither its last ones nor its last bits mean anything.
     bool isHuge() const;
