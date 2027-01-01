@@ -1569,6 +1569,37 @@ private Q_SLOTS:
         m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
     }
 
+    // The number was rounded to 12 digits first: 123456789013.00
+    void testFixedDecimalsOfLargeNumbers()
+    {
+        const auto restore = qScopeGuard([] {
+            KCalcSettings::setFixed(false);
+            KCalcSettings::setFixedPrecision(2);
+        });
+        KCalcSettings::setFixed(true);
+        KCalcSettings::setFixedPrecision(2);
+        KCalcDisplay display;
+        display.changeSettings();
+        const auto shown = [&display](const KNumber &number) {
+            display.setAmount(number);
+            return display.text().remove(QChar(0x202F));
+        };
+
+        QCOMPARE(shown(KNumber(QS("123456789012,555"))), QS("123456789012,56"));
+        QCOMPARE(shown(KNumber(QS("-123456789012,555"))), QS("-123456789012,56"));
+        QCOMPARE(shown(KNumber(QS("12345678901,555"))), QS("12345678901,56"));
+        QCOMPARE(shown(KNumber(QS("1234567890,555"))), QS("1234567890,56"));
+        QCOMPARE(shown(KNumber(QS("999999999999,99"))), QS("999999999999,99"));
+        QCOMPARE(shown(KNumber(1000000) / KNumber(3)), QS("333333,33"));
+        QCOMPARE(shown((KNumber(1) / KNumber(8)).sqrt() * (KNumber(1) / KNumber(8)).sqrt()), QS("0,13"));
+        QCOMPARE(shown(KNumber(QS("123456789012"))), QS("123456789012,00"));
+        QCOMPARE(shown(KNumber(0)), QS("0"));
+        // More than 12 digits before the decimals
+        QCOMPARE(shown(KNumber(QS("999999999999,999"))), QS("1,00e+12"));
+        QCOMPARE(shown(KNumber(QS("1234567890123,5"))), QS("1,23e+12"));
+        QCOMPARE(shown(KNumber(QS("0,00001"))), QS("1,00e-05"));
+    }
+
     // One digit was lost in 57.5105, 0.5 was not in scientific notation and 3.5+2i showed 0.
     void testForceScientificNotation()
     {

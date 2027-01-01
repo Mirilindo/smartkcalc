@@ -690,6 +690,15 @@ QString KNumber::toQString(int width, int precision) const
 
     // now do some rounding to make sure things are displayed reasonably
     if (precision >= 0) {
+        if (width > 0) {
+            // Rounding to the width first would change the decimals: 123456789013.00 for 123456789012.555
+            const int moreDigits = 10;
+            const QString rounded = round(toQString(width + moreDigits), precision);
+            const QString integer = rounded.section(DecimalSeparator, 0, 0);
+            if (integer.length() - integer.count(QLatin1Char('-')) <= width) {
+                return rounded;
+            }
+        }
         return round(s, precision);
     } else {
         return s;
