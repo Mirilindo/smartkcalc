@@ -89,6 +89,7 @@ public:
         Exp,
         Exp10,
         Power,
+        PowerOfTen,
         PowerRoot,
         Factorial,
         Gamma,

@@ -491,7 +491,11 @@ int CalcEngine::insertBinaryFunctionTokenInStack(const KCalcToken &token)
         }
         const KCalcToken &previous = m_tokenStack.at(m_tokenStack.size() - 2);
         // Chained powers go from the top down: 2^3^2 is 2^(3^2), so 2^3 has to wait.
-        const bool chainedPowers = previous.getTokenCode() == KCalcToken::TokenCode::Power && token.getTokenCode() == KCalcToken::TokenCode::Power;
+        // And so has 5⌄ in 5⌄⏨2: the 10 was not written alone.
+        const auto isPower = [](const KCalcToken &t) {
+            return t.getTokenCode() == KCalcToken::TokenCode::Power || t.getTokenCode() == KCalcToken::TokenCode::PowerOfTen;
+        };
+        const bool chainedPowers = (isPower(previous) && isPower(token)) || token.getTokenCode() == KCalcToken::TokenCode::PowerOfTen;
         if (previous.getPriorityLevel() >= token.getPriorityLevel() && !chainedPowers) {
             tokenFunction = &m_tokenStack.at(m_tokenStack.size() - 2);
             tokenFirstArg = &m_tokenStack.at(m_tokenStack.size() - 3);

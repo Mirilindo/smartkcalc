@@ -182,6 +182,17 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("exp10, negative") << QS("5⏨-2") << 10 << QS("1/20");
     QTest::newRow("exp10, division") << QS("1÷2⏨3+1") << 10 << QS("501");
     QTest::newRow("exp10, in a power") << QS("2^⏨1") << 10 << QS("1024");
+    // the root took the 10 alone: 5⌄⏨2 was (5⌄10)²
+    QTest::newRow("exp10, root") << QS("1024⌄⏨1") << 10 << QS("2");
+    QTest::newRow("exp10, root, square") << QS("(2^81)⌄⏨0²") << 10 << QS("2.41785163923e+24");
+    QTest::newRow("exp10, root of 100") << QS("5⌄⏨2") << 10 << QS("1.01622459127");
+    QTest::newRow("exp10, negative root") << QS("5⌄-⏨2") << 10 << QS("0.984034443363");
+    QTest::newRow("exp10, root with a square") << QS("5⌄⏨2²") << 10 << QS("1.00016095674");
+    QTest::newRow("exp10, between two roots") << QS("5⌄⏨2⌄3") << 10 << QS("1.00537920931");
+    QTest::newRow("exp10, powers from the top") << QS("2^⏨1^2") << 10 << QS("1024");
+    QTest::newRow("exp10, function") << QS("log⏨3") << 10 << QS("3");
+    QTest::newRow("exp10, function, sign") << QS("log⏨-3") << 10 << QS("-3");
+    QTest::newRow("exp10, function, sign before") << QS("atan-⏨0") << 10 << QS("-45");
     QTest::newRow("exp10, twice") << QS("⏨⏨1") << 10 << QS("10000000000");
 
     QTest::newRow("- test 1") << QS("-590") << 10 << QS("-590");

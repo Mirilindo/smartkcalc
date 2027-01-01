@@ -225,6 +225,9 @@ void KCalcToken::setToken(TokenCode tokenCode)
     case Power:
         setBinaryToken(CalcEngineP::execPower, POWER_PRIORITY_LEVEL);
         break;
+    case PowerOfTen:
+        setBinaryToken(CalcEngineP::execPower, POWER_PRIORITY_LEVEL);
+        break;
     case PowerRoot:
         setBinaryToken(CalcEngineP::execPwrRoot, POWER_ROOT_PRIORITY_LEVEL);
         break;

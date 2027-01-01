@@ -504,6 +504,14 @@ KCalcParser::stringToTokenQueue(const QString &buffer, int base, QQueue<KCalcTok
         return ParsingResult::Empty;
     }
 
+    const auto isFunctionArgument = [&tokenQueue]() {
+        auto last = tokenQueue.crbegin();
+        while (last != tokenQueue.crend() && (last->getTokenCode() == KCalcToken::TokenCode::Minus || last->getTokenCode() == KCalcToken::TokenCode::Plus)) {
+            ++last;
+        }
+        return last != tokenQueue.crend() && last->isRightUnaryFunction();
+    };
+
     while (bufferIndex < bufferSize) {
         tokenCode = KCalcToken::TokenCode::InvalidToken;
         KNumber operand;
@@ -533,10 +541,10 @@ KCalcParser::stringToTokenQueue(const QString &buffer, int base, QQueue<KCalcTok
             }
 
             tokenQueue.enqueue(KCalcToken(operand, bufferIndex));
-        } else if (tokenCode == KCalcToken::TokenCode::Exp10) {
-            // As if 10^ was written: the square of ⏨3² applies to the 3.
+        } else if (tokenCode == KCalcToken::TokenCode::Exp10 && !isFunctionArgument()) {
+            // As if 10^ was written: the square of ⏨3² applies to the 3. In ln⏨3, the function applies to 1000.
             tokenQueue.enqueue(KCalcToken(KNumber(10), bufferIndex));
-            tokenQueue.enqueue(KCalcToken(KCalcToken::TokenCode::Power, bufferIndex));
+            tokenQueue.enqueue(KCalcToken(KCalcToken::TokenCode::PowerOfTen, bufferIndex));
         } else {
             tokenQueue.enqueue(KCalcToken(tokenCode, bufferIndex));
             qCDebug(KCALC_LOG) << "KCalcToken converted with code: " << tokenCode;

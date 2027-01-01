@@ -1784,6 +1784,7 @@ private Q_SLOTS:
         // The other key keeps its own sign.
         QTest::newRow("10 to the power of x") << QS("1 Division 2 Shift Log 3") << QS("1÷2⏨3") << QS("500");
         QTest::newRow("10 to the power of x, square") << QS("Shift Log 3 Square") << QS("⏨3²") << QS("1000000000");
+        QTest::newRow("10 to the power of x, root") << QS("5 Shift Power Shift Log 2") << QS("5⌄⏨2") << QS("1,01622459127");
         QTest::newRow("10 to the power of x, sign") << QS("Shift Log PlusMinus 3") << QS("⏨-3") << QS("0,001");
         QTest::newRow("exponent, square") << QS("3 EE 8 Square") << QS("3e8²") << QS("9e+16");
     }
