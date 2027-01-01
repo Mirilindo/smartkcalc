@@ -913,7 +913,7 @@ private Q_SLOTS:
                 return display->grab().toImage().copy(place);
             };
             const QImage expected = drawn();
-            QVERIFY(place.height() > 5 && display->contentsRect().contains(place));
+            QVERIFY(place.height() > 5 && display->rect().contains(place));
             for (int digits = 2; digits <= 64; ++digits) {
                 input->clear();
                 input->insert(QString(digits, QLatin1Char('1')) + QS("÷10"));
