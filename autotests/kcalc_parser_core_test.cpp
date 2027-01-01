@@ -244,6 +244,20 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("~ test 4") << QS("~(0-246)") << 10 << QS("245");
     QTest::newRow("~ test 5") << QS("~5+6") << 10 << QS("0");
     QTest::newRow("~ test 6") << QS("~F5 >> 3C") << 16 << QS("15"); // no sign outside decimal
+    // The sign belongs to the next number only: 8&-4+4 was 8&-(4+4).
+    QTest::newRow("sign after and") << QS("8&-4+4") << 10 << QS("0");
+    QTest::newRow("sign after or") << QS("8|-4+4") << 10 << QS("8");
+    QTest::newRow("sign after xor") << QS("8⊕-4+4") << 10 << QS("8");
+    QTest::newRow("sign after <<") << QS("1<<-1+3") << 10 << QS("4");
+    QTest::newRow("sign after >>") << QS("16>>-1+3") << 10 << QS("4");
+    QTest::newRow("sign after and, minus") << QS("7&-4-4") << 10 << QS("0");
+    QTest::newRow("sign after and, twice") << QS("8&--4+4") << 10 << QS("8");
+    QTest::newRow("sign after and, product") << QS("15&-4×2+3") << 10 << QS("11");
+    QTest::newRow("sign after and, square") << QS("15&-3²+2") << 10 << QS("9");
+    QTest::newRow("sign after and, next operator") << QS("8&-4+4|1") << 10 << QS("1");
+    QTest::newRow("sign after and, percentage") << QS("15&-400%+9") << 10 << QS("5");
+    QTest::newRow("sign after and, in parentheses") << QS("(8&-4+4)+1") << 10 << QS("1");
+    QTest::newRow("sign after and, hexadecimal") << QS("FF&-1+1") << 16 << QS("0");
     QTest::newRow("<< test 1") << QS("0b10<<1") << 10 << QS("4");
     QTest::newRow(">> test 1") << QS("0b10>>1") << 10 << QS("1");
 

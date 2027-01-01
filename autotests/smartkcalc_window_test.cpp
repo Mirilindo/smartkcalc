@@ -1549,6 +1549,30 @@ private Q_SLOTS:
         press("AllClear");
     }
 
+    void testSignAfterBitwiseKeys()
+    {
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        const std::pair<const char *, QString> cases[] = {{"8 AND Minus 4 Plus 4 Equal", QS("0")},
+                                                          {"8 AND PlusMinus 4 Plus 4 Equal", QS("0")},
+                                                          {"8 OR Minus 4 Plus 4 Equal", QS("8")},
+                                                          {"8 XOR Minus 4 Plus 4 Equal", QS("8")},
+                                                          {"1 Lsh Minus 1 Plus 3 Equal", QS("4")},
+                                                          {"1 6 Rsh Minus 1 Plus 3 Equal", QS("4")}};
+        for (const auto &[keys, expected] : cases) {
+            m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
+            const auto names = QString::fromLatin1(keys).split(QLatin1Char(' '));
+            for (const QString &name : names) {
+                auto *const key = m_calc->findChild<QAbstractButton *>(QS("pb") + name);
+                QVERIFY2(key, qPrintable(name));
+                key->click();
+            }
+            QVERIFY2(result->text() == expected, qPrintable(QLatin1String(keys) + QS(": ") + result->text()));
+        }
+        m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
+    }
+
     // The application closed.
     void testHugeShift()
     {

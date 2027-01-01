@@ -207,6 +207,10 @@ CalcEngine::ResultCode CalcEngine::calculate(const QQueue<KCalcToken> &tokenBuff
                 if (tokenCode == KCalcToken::TokenCode::Plus) {
                     tokenIndex++;
                     continue;
+                } else if (tokenCode == KCalcToken::TokenCode::Minus
+                           && m_tokenStack.last().getPriorityLevel() < tokenBuffer.at(tokenIndex).getPriorityLevel()) {
+                    // 8&-4+4 is 8&(-4+4), as at the start of a parenthesis
+                    m_tokenStack.push_back(KCalcToken(KCalcToken::TokenCode::LeadingZero));
                 } else if (tokenCode == KCalcToken::TokenCode::Minus) {
                     m_tokenStack.last().invertSignSecondArg();
                     tokenIndex++;
