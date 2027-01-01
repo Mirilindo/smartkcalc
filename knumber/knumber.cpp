@@ -845,20 +845,29 @@ KNumber KNumber::pow(const KNumber &x) const
     return z;
 }
 
-KNumber KNumber::sin() const
+KNumber KNumber::sinOrCos(detail::KNumberBase *(detail::KNumberBase::*function)()) const
 {
     KNumber z(*this);
-    z.m_value = z.m_value->sin();
+    z.m_value = (z.m_value->*function)();
     z.simplify();
+
+    // Pi is rounded, so its sine is not 0 but what the rounding took away, and the same goes for
+    // everything calculated from it. A result that small next to the angle has no right digit.
+    constexpr qint64 lastBits = 10;
+    if ((type() == TypeFloat || type() == TypeFraction) && bits() - z.bits() > mpfr_get_default_prec() - lastBits) {
+        return Zero;
+    }
     return z;
+}
+
+KNumber KNumber::sin() const
+{
+    return sinOrCos(&detail::KNumberBase::sin);
 }
 
 KNumber KNumber::cos() const
 {
-    KNumber z(*this);
-    z.m_value = z.m_value->cos();
-    z.simplify();
-    return z;
+    return sinOrCos(&detail::KNumberBase::cos);
 }
 
 KNumber KNumber::tan() const

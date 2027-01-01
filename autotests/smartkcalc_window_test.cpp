@@ -2103,6 +2103,44 @@ private Q_SLOTS:
         input->reset(true);
     }
 
+    // Pi is rounded: its sine was -2,99476980972e-33, and its tangent the opposite.
+    void testSineOfPiIsZero_data()
+    {
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("sin(pi)") << QS("sin(π)") << QS("0");
+        QTest::newRow("sin(-2pi)") << QS("sin(-2π)") << QS("0");
+        QTest::newRow("sin(3pi)") << QS("sin(3π)") << QS("0");
+        QTest::newRow("sin(1000000pi)") << QS("sin(1000000π)") << QS("0");
+        QTest::newRow("cos(pi/2)") << QS("cos(π/2)") << QS("0");
+        QTest::newRow("tan(pi)") << QS("tan(π)") << QS("0");
+        QTest::newRow("tan(pi/2)") << QS("tan(π/2)") << QS("Math error");
+        QTest::newRow("asin") << QS("cos(asin(1))") << QS("0");
+        QTest::newRow("typed") << QS("sin(3,141592653589793238462643383279502884197)") << QS("0");
+        // really that small
+        QTest::newRow("small angle") << QS("sin(1e-50)") << QS("1e-50");
+        QTest::newRow("close to pi") << QS("sin(π+1e-20)") << QS("-1e-20");
+        QTest::newRow("21 digits") << QS("sin(3,14159265358979323846)") << QS("2,64338327951e-21");
+        QTest::newRow("large integer") << QS("sin(5706674932067741)") << QS("4,23754646451e-16");
+        QTest::newRow("cos(pi)") << QS("cos(π)") << QS("-1");
+    }
+
+    void testSineOfPiIsZero()
+    {
+        QFETCH(const QString, line);
+        QFETCH(const QString, expected);
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        m_calc->findChild<QAbstractButton *>(QS("radRadio"))->click();
+        input->reset(true);
+        input->insert(line);
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        const QString result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        m_calc->findChild<QAbstractButton *>(QS("degRadio"))->click();
+        input->reset(true);
+        QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
+    }
+
     // Typed in the line, = was written there and skipped by the calculation: 2+3=7 gave 23.
     void testEqualTypedInTheLineCalculates()
     {

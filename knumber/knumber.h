@@ -163,6 +163,7 @@ public:
 private:
     void simplify();
     qint64 bits() const;
+    KNumber sinOrCos(detail::KNumberBase *(detail::KNumberBase::*function)()) const;
 
     // The calculations have 20 digits more than the display, see KCalculator::setPrecision().
     static constexpr qint64 guardBits = 68;
