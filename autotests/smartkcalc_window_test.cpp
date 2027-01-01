@@ -1549,6 +1549,23 @@ private Q_SLOTS:
         press("AllClear");
     }
 
+    // The application closed.
+    void testHugeShift()
+    {
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        for (const char *const base : {"decButton", "hexButton"}) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(base))->click();
+            input->clear();
+            input->insert(QS("1<<99999999999999"));
+            m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+            QCOMPARE(result->text(), QS("Math error"));
+            m_calc->findChild<QAbstractButton *>(QS("pbAllClear"))->click();
+        }
+        m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+    }
+
     void testHugeNumbersInOtherBases()
     {
         const auto click = [this](const char *name) {

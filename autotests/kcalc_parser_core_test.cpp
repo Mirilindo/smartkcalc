@@ -558,6 +558,22 @@ void KCalcParserCoreTest::testHugeNumbers_data()
     QTest::newRow("rounded, right shift") << QS("exp(1001)>>1") << error << false;
     QTest::newRow("root, not exact") << QS("10^(1/2)") << QS("3.16227766017") << true;
     QTest::newRow("power of a fraction") << QS("8^(2/3)") << QS("4") << false;
+    // The application closed: no memory for so many bits.
+    QTest::newRow("left shift, too large") << QS("1<<99999999999999") << error << false;
+    QTest::newRow("left shift, too large, negative") << QS("(0-1)<<99999999999999") << error << false;
+    QTest::newRow("right shift by a negative, too large") << QS("1>>(0-99999999999999)") << error << false;
+    QTest::newRow("left shift, largest exact, modulo") << QS("(1<<33554495) mod 10007") << QS("9020") << false;
+    QTest::newRow("left shift, smallest rounded") << QS("1<<33554496") << QS("6.10080402365e+10100909") << true;
+    QTest::newRow("left shift, size of the number") << QS("2^33554400<<96") << QS("6.10080402365e+10100909") << true;
+    QTest::newRow("left shift, rounded, negative") << QS("(0-1)<<1000000000") << QS("-4.61297600117e+301029995") << true;
+    QTest::newRow("left shift, zero") << QS("0<<99999999999999") << QS("0") << false;
+    QTest::newRow("right shift, large") << QS("1>>99999999999999") << QS("0") << false;
+    QTest::newRow("right shift, large, negative") << QS("(0-5)>>99999999999999") << QS("-1") << false;
+    // Only the last 64 bits of the second number were read.
+    QTest::newRow("left shift, beyond 64 bits") << QS("1<<18446744073709551617") << error << false;
+    QTest::newRow("right shift, beyond 64 bits") << QS("8>>18446744073709551617") << QS("0") << false;
+    QTest::newRow("right shift, beyond 64 bits, negative") << QS("(0-8)>>18446744073709551617") << QS("-1") << false;
+    QTest::newRow("left shift by -2^63") << QS("8<<(0-9223372036854775808)") << QS("0") << false;
     QTest::newRow("exact root, modulo") << QS("(10^80)^(1/2) mod 7") << QS("4") << false;
     QTest::newRow("exact square root, modulo") << QS("√(10^80) mod 7") << QS("4") << false;
 

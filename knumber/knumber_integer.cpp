@@ -366,7 +366,19 @@ KNumberBase *KNumberInteger::bitwiseOr(KNumberBase *rhs)
 KNumberBase *KNumberInteger::bitwiseShift(KNumberBase *rhs)
 {
     if (auto const p = dynamic_cast<KNumberInteger *>(rhs)) {
-        const signed long int bit_count = mpz_get_si(p->m_mpz);
+        if (isZero() || p->isZero()) {
+            return this;
+        }
+        const bool isLeft = p->sign() > 0;
+        if (!mpz_fits_slong_p(p->m_mpz)) {
+            if (isLeft) {
+                delete this;
+                return new KNumberError(KNumberError::Undefined);
+            }
+            mpz_set_si(m_mpz, sign() < 0 ? -1 : 0); // no bit is left
+            return this;
+        }
+        const mp_bitcnt_t bit_count = mpz_get_ui(p->m_mpz); // without its sign
 
         // TODO: left shift with high bit set is broken in
         //       non decimal modes :-/, always displays 0
@@ -375,15 +387,21 @@ KNumberBase *KNumberInteger::bitwiseShift(KNumberBase *rhs)
         //       values in HEX/DEC/OCT mode which are greater than
         //       64-bits
 
-        if (bit_count > 0) {
+        if (isLeft) {
             // left shift
+            if (mpz_sizeinbase(m_mpz, 2) + bit_count > KNumberFloat::largestIntegerBits + 64) { // as in isPowerHuge()
+                auto f = new KNumberFloat(this);
+                delete this;
+                mpfr_mul_2ui(f->m_mpfr, f->m_mpfr, bit_count, KNumberFloat::rounding_mode);
+                return f->ensureIsValid(f->m_mpfr); // an error if it is out of range
+            }
             mpz_mul_2exp(m_mpz, m_mpz, bit_count);
-        } else if (bit_count < 0) {
+        } else {
             // right shift
             if (mpz_sgn(m_mpz) < 0) {
-                mpz_fdiv_q_2exp(m_mpz, m_mpz, -bit_count);
+                mpz_fdiv_q_2exp(m_mpz, m_mpz, bit_count);
             } else {
-                mpz_tdiv_q_2exp(m_mpz, m_mpz, -bit_count);
+                mpz_tdiv_q_2exp(m_mpz, m_mpz, bit_count);
             }
         }
         return this;
