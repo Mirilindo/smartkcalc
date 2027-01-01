@@ -92,6 +92,11 @@ KNumber CalcEngineP::execPower(const KNumber &leftOp, const KNumber &rightOp)
 
 KNumber CalcEngineP::execPwrRoot(const KNumber &leftOp, const KNumber &rightOp)
 {
+    // pow() gives a real result only when the root is exact: -8 gave -2, and -26 a complex number.
+    const bool isReal = leftOp.type() != KNumber::TypeComplex && leftOp.type() != KNumber::TypeError;
+    if (isReal && leftOp < KNumber::Zero && rightOp.type() == KNumber::TypeInteger && (rightOp % KNumber(2)).abs() == KNumber::One) {
+        return -(-leftOp).pow(KNumber::One / rightOp);
+    }
     return leftOp.pow(KNumber::One / rightOp);
 }
 

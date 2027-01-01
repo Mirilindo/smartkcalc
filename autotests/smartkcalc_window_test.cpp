@@ -1819,6 +1819,9 @@ private Q_SLOTS:
         const QString mod = QChar(0x2009) + QS("mod") + QChar(0x2009);
         QTest::newRow("exp") << QS("Shift Ln PlusMinus 2 ParenClose") << QS("exp(-2)") << QS("0,135335283237");
         QTest::newRow("cos") << QS("Cos PlusMinus 6 0 ParenClose") << QS("cos(-60)") << QS("0,5");
+        QTest::newRow("cube root") << QS("2 6 PlusMinus Shift Power 3") << QS("(-26)⌄3") << QS("-2,96249606841");
+        QTest::newRow("square root") << QS("4 PlusMinus Shift Power 2") << QS("(-4)⌄2") << QS("2i");
+        QTest::newRow("root, fraction") << QS("4 PlusMinus Shift Power Period 5") << QS("(-4)⌄,5") << QS("16");
         QTest::newRow("empty line") << QS("PlusMinus 3 Plus 5") << QS("-3+5") << QS("2");
         QTest::newRow("times") << QS("5 Multiplication PlusMinus 3") << QS("5×-3") << QS("-15");
         QTest::newRow("power") << QS("2 Power PlusMinus 3") << QS("2^-3") << QS("0,125");

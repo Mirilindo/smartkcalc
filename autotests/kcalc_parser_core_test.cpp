@@ -164,6 +164,15 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("log test 3") << QS("log(1000)") << 10 << QS("3");
 
     QTest::newRow("exp test") << QS("exp(1)") << 10 << QS("2.71828182846");
+    // An odd root of a negative number was only real when it was exact.
+    QTest::newRow("odd root") << QS("(-26)⌄3") << 10 << QS("-2.96249606841");
+    QTest::newRow("odd root, exact") << QS("(-27)⌄3") << 10 << QS("-3");
+    QTest::newRow("odd root, decimals") << QS("(-2.5)⌄5") << 10 << QS("-1.20112443398");
+    QTest::newRow("odd root, negative") << QS("(-26)⌄-3") << 10 << QS("-0.33755319059");
+    QTest::newRow("odd root, positive number") << QS("26⌄3") << 10 << QS("2.96249606841");
+    QTest::newRow("even root") << QS("(-4)⌄2") << 10 << QS("2i");
+    QTest::newRow("fractional root") << QS("(-4)⌄0.5") << 10 << QS("16");
+    QTest::newRow("power, not a root") << QS("(-26)^(1÷3)") << 10 << QS("1.4812480342+2.56559685385i");
     QTest::newRow("exp10 test") << QS("5⏨2") << 10 << QS("500");
     // What follows is part of the exponent, as it is with 10^ and exp(.
     QTest::newRow("exp10, square") << QS("⏨3²") << 10 << QS("1000000000");
