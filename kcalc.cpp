@@ -997,12 +997,22 @@ void KCalculator::slotConstantToDisplay(const ScienceConstant &constChosen)
 
 //------------------------------------------------------------------------------
 // Name: slotBaseSelected
-// Desc: changes the selected numeric base
+// Desc: changes the selected numeric base. What was typed is replaced by its result, converted:
+//       the same digits would have another value in the new base. A line that has no result yet,
+//       or a complex one, stays as it is.
 //------------------------------------------------------------------------------
 void KCalculator::slotBaseSelected()
 {
     const int base = m_baseChooseGroup->checkedId();
     int currentBase = 0;
+
+    std::optional<KNumber> result;
+    if (!input_display->text().isEmpty()) {
+        commitInput(); // still in the previous base
+        if (!m_parsingFailure && !m_calculationFailure && m_core.getResult().type() != KNumber::TypeComplex) {
+            result = m_core.getResult();
+        }
+    }
 
     // set display
     switch (base) {
@@ -1056,6 +1066,21 @@ void KCalculator::slotBaseSelected()
     }
     enableReciprocalKey();
 
+    if (result) {
+        // Outside decimal, this keeps the integer part only, or fails when a number has lost its last digits.
+        m_core.setIntegersOnly(m_baseMode != 10);
+        QQueue<KCalcToken> value;
+        value.enqueue(KCalcToken(*result));
+        int errorIndex = 0;
+        if (m_core.calculate(value, errorIndex) == CalcEngine::ResultCode::Success) {
+            updateDisplay(UpdateFromCore);
+            const KNumber amount = calc_display->getAmount();
+            m_resultNote = calc_display->statusText(0);
+            continueFromResult();
+            showResult(amount, QStringLiteral(" ")); // nothing above it
+            return;
+        }
+    }
     slotInputChanged();
 }
 
@@ -1140,7 +1165,9 @@ void KCalculator::slotAngleSelected(QAbstractButton *button, bool checked)
         m_parser.setTrigonometricMode(m_angleMode);
 
         KCalcSettings::setAngleMode(m_angleMode);
-        slotInputChanged();
+        if (!m_resultShown) { // a result stays what it is
+            slotInputChanged();
+        }
     }
 }
 
@@ -2202,8 +2229,6 @@ void KCalculator::slotSetSimpleMode()
 {
     bool wasMinimumSize = isMinimumSize();
 
-    this->m_parser.setNumeralMode(false);
-
     m_actionConstantsShow->setChecked(false);
     m_actionConstantsShow->setEnabled(false);
     m_actionBitsetShow->setEnabled(false);
@@ -2212,6 +2237,7 @@ void KCalculator::slotSetSimpleMode()
     showScienceButtons(false);
     showStatButtons(false);
     showLogicButtons(false);
+    m_parser.setNumeralMode(false); // after the conversion of ff to decimal
 
     switchShiftOff();
     // hide some individual buttons, which are not in one of the above groups
@@ -2257,8 +2283,6 @@ void KCalculator::slotSetScienceMode()
 {
     bool wasMinimumSize = isMinimumSize();
 
-    this->m_parser.setNumeralMode(false);
-
     m_actionConstantsShow->setEnabled(true);
     m_actionConstantsShow->setChecked(KCalcSettings::showConstants());
     m_actionBitsetShow->setEnabled(false);
@@ -2276,6 +2300,7 @@ void KCalculator::slotSetScienceMode()
     // show or hide some groups of buttons
     showStatButtons(false);
     showLogicButtons(false);
+    m_parser.setNumeralMode(false); // after the conversion of ff to decimal
     showMemButtons(true);
     showScienceButtons(true);
 
@@ -2314,8 +2339,6 @@ void KCalculator::slotSetStatisticMode()
 {
     bool wasMinimumSize = isMinimumSize();
 
-    this->m_parser.setNumeralMode(false);
-
     m_actionConstantsShow->setEnabled(true);
     m_actionConstantsShow->setChecked(KCalcSettings::showConstants());
     m_actionBitsetShow->setEnabled(false);
@@ -2332,6 +2355,7 @@ void KCalculator::slotSetStatisticMode()
 
     // show or hide some groups of buttons
     showLogicButtons(false);
+    m_parser.setNumeralMode(false); // after the conversion of ff to decimal
     showMemButtons(true);
     showScienceButtons(true);
     showStatButtons(true);

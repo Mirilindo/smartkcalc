@@ -636,11 +636,13 @@ private Q_SLOTS:
         click("pbAllClear");
         input->insert(QS("7÷2"));
         click("decButton");
-        QCOMPARE(display->text(), QS("3,5"));
+        QCOMPARE(display->text(), QS("3")); // what was on display
         QCOMPARE(display->statusText(0), QString());
 
         // Nor is it left from a calculation that had it before.
         click("hexButton");
+        click("pbAllClear");
+        input->insert(QS("7÷2"));
         QCOMPARE(display->statusText(0), cut);
         input->insert(QS("÷0")); // Math error
         click("pbEqual");
@@ -1951,7 +1953,7 @@ private Q_SLOTS:
         click("pbPlus");
         click("pb1");
         click("pbEqual");
-        QCOMPARE(input->text(), QS("43")); // 42 is read in the new base, as before
+        QCOMPARE(input->text(), QS("2B"));
 
         click("pbAllClear");
         input->insert(QS("A+6"));
@@ -1961,7 +1963,161 @@ private Q_SLOTS:
         click("pbMultiplication");
         click("pb2");
         click("pbEqual");
-        QCOMPARE(input->text(), QS("20")); // the same, the other way round
+        QCOMPARE(input->text(), QS("32")); // 10 in hexadecimal is 16
+    }
+
+    // The line kept its text, and so changed its value: 42 in hexadecimal, 66, became 42 in decimal
+    // (https://bugs.kde.org/show_bug.cgi?id=492100).
+    void testChangingTheBaseConvertsTheResult_data()
+    {
+        QTest::addColumn<QString>("from");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("to");
+        QTest::addColumn<QString>("shown"); // none when the line stays as it is
+        QTest::addColumn<QString>("note");
+        QTest::addColumn<QString>("plusOne");
+        const QString hex = QS("hexButton"), dec = QS("decButton"), oct = QS("octButton"), bin = QS("binButton"), none;
+        QTest::newRow("hex to dec") << hex << QS("42") << dec << QS("66") << none << QS("67");
+        QTest::newRow("dec to hex") << dec << QS("42") << hex << QS("2A") << none << QS("2B");
+        QTest::newRow("dec to oct") << dec << QS("42") << oct << QS("52") << none << QS("53");
+        QTest::newRow("dec to bin") << dec << QS("42") << bin << QS("10 1010") << none << QS("10 1011");
+        QTest::newRow("bin to hex") << bin << QS("11111") << hex << QS("1F") << none << QS("20");
+        QTest::newRow("expression") << dec << QS("10+20+30") << hex << QS("3C") << none << QS("3D");
+        QTest::newRow("zero") << dec << QS("0") << hex << QS("0") << none << QS("1");
+        QTest::newRow("grouped") << dec << QS("1000000") << hex << QS("F 4240") << none << QS("F 4241");
+        QTest::newRow("fraction") << dec << QS("3,7") << hex << QS("3") << QS("integer part") << QS("4");
+        QTest::newRow("negative fraction") << dec << QS("-3,7") << oct << QS("1 777 777 777 777 777 777 775") << QS("integer part")
+                                           << QS("1 777 777 777 777 777 777 776");
+        QTest::newRow("negative") << dec << QS("-5") << hex << QS("FFFF FFFF FFFF FFFB") << none << QS("FFFF FFFF FFFF FFFC");
+        QTest::newRow("64 bits") << hex << QS("FFFFFFFFFFFFFFFF") << dec << QS("1,84467440737e+19") << none << none;
+        QTest::newRow("65 bits") << dec << QS("2^64+5") << hex << QS("5") << QS("last 64 bits") << QS("6");
+        QTest::newRow("integer division") << hex << QS("7÷2") << dec << QS("3") << none << QS("4");
+        QTest::newRow("unfinished") << hex << QS("FF+") << dec << none << none << none;
+        QTest::newRow("math error") << dec << QS("1÷0") << hex << none << none << none;
+        QTest::newRow("complex") << dec << QS("√(-4)") << hex << none << none << none;
+        QTest::newRow("rounded") << dec << QS("9^9^9") << hex << none << none << none; // its last 64 bits are not known
+        QTest::newRow("a hair off an integer") << dec << QS("1771561⌄6") << hex << QS("B") << none << QS("C");
+        QTest::newRow("a hair off, calculated") << dec << QS("exp(ln(5))") << hex << QS("5") << none << QS("6");
+    }
+
+    void testChangingTheBaseConvertsTheResult()
+    {
+        QFETCH(const QString, from);
+        QFETCH(const QString, line);
+        QFETCH(const QString, to);
+        QFETCH(const QString, shown);
+        QFETCH(const QString, note);
+        QFETCH(const QString, plusOne);
+        const auto click = [this](const QString &name) {
+            m_calc->findChild<QAbstractButton *>(name)->click();
+        };
+        const auto plain = [](QString text) {
+            return text.remove(QLatin1Char(' ')).remove(QChar(0x202F));
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+
+        for (const bool equal : {false, true}) {
+            if (equal && shown.isEmpty()) {
+                break;
+            }
+            click(from);
+            click(QS("pbAllClear"));
+            input->insert(line);
+            if (equal) {
+                click(QS("pbEqual"));
+            }
+            const QString before = input->text();
+            click(to);
+            if (shown.isEmpty()) {
+                QCOMPARE(input->text(), before);
+                continue;
+            }
+            QCOMPARE(plain(result->text()), plain(shown));
+            QCOMPARE(result->statusText(0), equal && from != QS("decButton") ? QString() : note);
+            QCOMPARE(input->shownExpression().trimmed(), QString()); // the line looks empty
+            QVERIFY(!input->shownExpression().isEmpty());
+            if (!plusOne.isEmpty()) {
+                click(QS("pbPlus"));
+                click(QS("pb1"));
+                click(QS("pbEqual"));
+                QCOMPARE(plain(result->text()), plain(plusOne));
+            }
+        }
+        click(QS("pbAllClear"));
+        click(QS("decButton"));
+    }
+
+    // The result was removed, as if the angle unit could change it.
+    void testTheAngleUnitKeepsTheResult()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        click("degRadio");
+        click("pbAllClear");
+        input->insert(QS("sin(90)+2"));
+        click("pbEqual");
+        QCOMPARE(result->text(), QS("3"));
+        click("radRadio");
+        QCOMPARE(result->text(), QS("3"));
+        click("pbAllClear");
+        input->insert(QS("sin(90)+2"));
+        QVERIFY(result->text() != QS("3"));
+        click("degRadio"); // a line without = is calculated again
+        QCOMPARE(result->text(), QS("3"));
+        click("pbAllClear");
+    }
+
+    // There and back, and through the other modes, which are all in decimal.
+    void testTheValueFollowsTheBaseAndTheMode()
+    {
+        const auto click = [this](const char *name) {
+            m_calc->findChild<QAbstractButton *>(QLatin1String(name))->click();
+        };
+        const uint savedBase = KCalcSettings::baseMode();
+        const auto restore = qScopeGuard([savedBase] {
+            KCalcSettings::setBaseMode(savedBase);
+        });
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        click("decButton");
+        click("pbAllClear");
+        input->insert(QS("94435851303836+103"));
+        click("hexButton");
+        click("octButton");
+        click("binButton");
+        click("decButton");
+        click("pbMinus");
+        input->insert(QS("94435851303900"));
+        click("pbEqual");
+        QCOMPARE(result->text(), QS("39")); // with all its digits
+
+        click("hexButton");
+        QCOMPARE(result->text(), QS("27"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QCOMPARE(result->text(), QS("39"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        QCOMPARE(result->text(), QS("27"));
+        click("pb5"); // a digit starts a new number, as after =
+        QCOMPARE(input->text(), QS("5"));
+        click("pbAllClear");
+        for (const char *const mode : {"slotSetSimpleMode", "slotSetScienceMode", "slotSetStatisticMode"}) {
+            QTest::keyClicks(input, QS("ff"));
+            input->insert(QS("&AB"));
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), mode));
+            QCOMPARE(result->text(), QS("171"));
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+            QCOMPARE(result->text(), QS("AB"));
+            click("pbAllClear");
+        }
+        click("pbAllClear");
+        click("decButton");
     }
 
     void testClickingTheResultCopiesIt()
