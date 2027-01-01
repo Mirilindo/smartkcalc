@@ -52,6 +52,7 @@ public Q_SLOTS:
     void redoCalculation();
 
 Q_SIGNALS:
+    void equalTyped();
     void typed(); // straight into the line, not through a key of the calculator
 
 protected:

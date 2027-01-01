@@ -2103,6 +2103,30 @@ private Q_SLOTS:
         input->reset(true);
     }
 
+    // Typed in the line, = was written there and skipped by the calculation: 2+3=7 gave 23.
+    void testEqualTypedInTheLineCalculates()
+    {
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        activate(m_calc.get());
+        for (const Qt::KeyboardModifiers modifiers : {Qt::NoModifier, Qt::KeypadModifier, Qt::ShiftModifier}) {
+            input->reset(true);
+            QTest::mouseClick(input, Qt::LeftButton);
+            QVERIFY(input->hasFocus());
+            for (const Qt::Key typed : {Qt::Key_2, Qt::Key_Plus, Qt::Key_3}) {
+                QTest::keyClick(m_calc->windowHandle(), typed);
+            }
+            QCOMPARE(input->text(), QS("2+3"));
+            QTest::keyClick(m_calc->windowHandle(), Qt::Key_Equal, modifiers);
+            QTRY_COMPARE(input->shownExpression(), QS("2+3 ="));
+            QCOMPARE(result->text(), QS("5"));
+            QTest::keyClick(m_calc->windowHandle(), Qt::Key_7); // starts a new number
+            QTRY_COMPARE(input->text(), QS("7"));
+        }
+        input->reset(true);
+    }
+
     // The result was removed, as if the angle unit could change it.
     void testTheAngleUnitKeepsTheResult()
     {

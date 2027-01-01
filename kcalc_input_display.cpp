@@ -456,6 +456,8 @@ void KCalcInputDisplay::keyPressEvent(QKeyEvent *event)
         undoCalculation();
     } else if (event->matches(QKeySequence::Redo)) {
         redoCalculation();
+    } else if (event->text() == QLatin1String("=")) {
+        Q_EMIT equalTyped(); // written in the line, it would be skipped by the calculation
     } else {
         const QString before = text();
         QLineEdit::keyPressEvent(event);

@@ -621,6 +621,7 @@ void KCalculator::setupNumericKeypad()
     new QShortcut(Qt::Key_Equal, pbEqual, pbEqual, &KCalcButton::animateClick);
     new QShortcut(Qt::Key_Return, pbEqual, pbEqual, &KCalcButton::animateClick);
     connect(pbEqual, &KCalcButton::clicked, this, &KCalculator::slotEqualclicked);
+    connect(input_display, &KCalcInputDisplay::equalTyped, pbEqual, &KCalcButton::click);
     connect(this, &KCalculator::switchShowAccels, pbEqual, &KCalcButton::slotSetAccelDisplayMode);
 }
 
