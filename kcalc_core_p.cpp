@@ -118,7 +118,7 @@ KNumber CalcEngineP::execDivideP(const KNumber &leftOp, const KNumber &rightOp)
 // move a number into the interval [0,360) by adding multiples of 360
 KNumber CalcEngineP::moveIntoDegInterval(const KNumber &num)
 {
-    if (num.isHuge()) {
+    if (num.isRemainderLost(KNumber(360))) {
         return KNumber::NaN; // the angle depends on the last digits
     }
     KNumber tmpNum = num - (num / KNumber(360)).integerPart() * KNumber(360);
@@ -131,7 +131,7 @@ KNumber CalcEngineP::moveIntoDegInterval(const KNumber &num)
 // move a number into the interval [0,400) by adding multiples of 400
 KNumber CalcEngineP::moveIntoGradInterval(const KNumber &num)
 {
-    if (num.isHuge()) {
+    if (num.isRemainderLost(KNumber(400))) {
         return KNumber::NaN;
     }
     KNumber tmpNum = num - (num / KNumber(400)).integerPart() * KNumber(400);
@@ -342,7 +342,7 @@ KNumber CalcEngineP::areaTangensHyp(const KNumber &input)
 
 KNumber CalcEngineP::complement(const KNumber &input)
 {
-    if (input.type() != KNumber::TypeInteger) {
+    if (input.type() != KNumber::TypeInteger || input.isRounded()) {
         return KNumber::NaN;
     }
 
@@ -387,7 +387,7 @@ KNumber CalcEngineP::cosDeg(const KNumber &input)
 
 KNumber CalcEngineP::cosRad(const KNumber &input)
 {
-    if (input.type() == KNumber::TypeError || input.isHuge()) {
+    if (input.type() == KNumber::TypeError || input.isRemainderLost(KNumber::Pi())) {
         return KNumber::NaN;
     }
 
@@ -463,9 +463,7 @@ KNumber CalcEngineP::exp(const KNumber &input)
         }
         return KNumber::NaN;
     }
-    // Euler() is a fraction of 100 digits: all the digits of exp(99999) took seconds, for a result
-    // that is rounded anyway.
-    if (input.type() == KNumber::TypeInteger && input.abs() > KNumber(1000) && input.abs() <= KNumber(1000000000)) {
+    if (input.type() == KNumber::TypeInteger && input.abs() <= KNumber(1000000000)) {
         return input.exp();
     }
     return KNumber::Euler().pow(input);
@@ -570,7 +568,7 @@ KNumber CalcEngineP::sinDeg(const KNumber &input)
 
 KNumber CalcEngineP::sinRad(const KNumber &input)
 {
-    if (input.type() == KNumber::TypeError || input.isHuge()) {
+    if (input.type() == KNumber::TypeError || input.isRemainderLost(KNumber::Pi())) {
         return KNumber::NaN;
     }
 

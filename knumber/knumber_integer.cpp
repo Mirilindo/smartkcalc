@@ -506,6 +506,20 @@ KNumberBase *KNumberInteger::pow(KNumberBase *rhs)
         delete this;
         return f->pow(p);
     } else if (auto const p = dynamic_cast<KNumberFraction *>(rhs)) {
+        // An exact root keeps all its digits, like sqrt() and cbrt().
+        if (sign() > 0 && mpz_cmp_ui(mpq_numref(p->m_mpq), 1) == 0 && mpz_fits_ulong_p(mpq_denref(p->m_mpq))) {
+            mpz_t root;
+            mpz_init(root);
+            const bool isExact = mpz_root(root, m_mpz, mpz_get_ui(mpq_denref(p->m_mpq)));
+            if (isExact) {
+                mpz_swap(m_mpz, root);
+            }
+            mpz_clear(root);
+            if (isExact) {
+                return this;
+            }
+        }
+
         auto f = new KNumberFraction(this);
         delete this;
         return f->pow(p);
@@ -797,6 +811,19 @@ KNumberBase *KNumberInteger::exp10()
 
 KNumberBase *KNumberInteger::exp()
 {
+    if (KNumberFraction::defaultFractionalInput && mpz_cmpabs_ui(m_mpz, 1000) <= 0) {
+        // With 100 digits after the point (e^1000 has 1443 bits before it), so that the result can be
+        // used like an exact number, in exp(100) mod 7 for example.
+        mpfr_t result;
+        mpfr_init2(result, 1443 + 333);
+        mpfr_set_z(result, m_mpz, KNumberFloat::rounding_mode);
+        mpfr_exp(result, result, KNumberFloat::rounding_mode);
+        auto q = new KNumberFraction(this);
+        mpfr_get_q(q->m_mpq, result);
+        mpfr_clear(result);
+        delete this;
+        return q;
+    }
     auto f = new KNumberFloat(this);
     delete this;
     return f->exp();

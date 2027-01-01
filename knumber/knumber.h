@@ -100,6 +100,11 @@ public:
     // Too large for all its digits (10 million at most): only the first ones are known, so that
     // neither its last ones nor its last bits mean anything.
     bool isHuge() const;
+    // A number too large for the precision of the calculations: its last digits are not known, even
+    // when it is an integer. exp(1001) has 435 digits, about 32 of them are right.
+    bool isRounded() const;
+    // The digits of *this % divisor are not known, because one of them is rounded.
+    bool isRemainderLost(const KNumber &divisor) const;
 
     quint64 toUint64() const;
     qint64 toInt64() const;
@@ -155,8 +160,13 @@ public:
 
 private:
     void simplify();
+    qint64 bits() const;
+
+    // The calculations have 20 digits more than the display, see KCalculator::setPrecision().
+    static constexpr qint64 guardBits = 68;
 
     detail::KNumberBase *m_value;
+    bool m_isRounded = false; // m_value comes from a rounded number, see isRounded()
 
     static void localizeDecimalSeparator(QString &knumber);
 

@@ -355,11 +355,11 @@ KNumber CalcEngine::evaluate(const KCalcToken &function, const KNumber &left, co
 //------------------------------------------------------------------------------
 KNumber CalcEngine::cut(const KNumber &number)
 {
+    if (m_integersOnly && number.isRounded()) {
+        return KNumber::NaN; // outside decimal the last bits are what is shown, and it has none
+    }
     if (!m_integersOnly || (number.type() != KNumber::TypeFloat && number.type() != KNumber::TypeFraction)) {
         return number;
-    }
-    if (number.isHuge()) {
-        return KNumber::NaN; // outside decimal the last bits are what is shown, and it has none
     }
     if (number.type() == KNumber::TypeFloat) {
         // A root can be a hair off the integer it stands for: nothing is dropped then. With 64

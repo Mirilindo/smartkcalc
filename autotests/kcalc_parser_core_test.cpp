@@ -524,6 +524,42 @@ void KCalcParserCoreTest::testHugeNumbers_data()
     QTest::newRow("exponential, too large") << QS("exp(1000000001)") << error << false;
     // A small one keeps more digits than are shown.
     QTest::newRow("exponential, modulo") << QS("exp(100) mod 7") << QS("2.77374192242") << false;
+    // These have all their digits up to 1000.
+    QTest::newRow("exponential, large, modulo") << QS("exp(300) mod 7") << QS("3.31302812063") << false;
+    QTest::newRow("exponential, largest exact, modulo") << QS("exp(1000) mod 7") << QS("6.22675780833") << false;
+    QTest::newRow("exponential, cosine") << QS("cos(exp(300))") << QS("-0.710959395916") << true;
+    // A rounded number looks like an integer once it is large, but its last digits are not known.
+    QTest::newRow("rounded, modulo") << QS("exp(1001) mod 7") << error << false;
+    QTest::newRow("rounded, smaller, modulo") << QS("exp(80.5) mod 7") << error << false;
+    QTest::newRow("rounded, still has decimals") << QS("exp(60.5) mod 7") << error << false;
+    QTest::newRow("rounded, few digits lost") << QS("exp(40.5) mod 7") << QS("4.02317218757") << true;
+    QTest::newRow("rounded, after other operations") << QS("(exp(1001)+1)×7 mod 7") << error << false;
+    QTest::newRow("rounded, second of a sum") << QS("(1+exp(1001)) mod 7") << error << false;
+    QTest::newRow("rounded, second of a difference") << QS("(1-exp(1001)) mod 7") << error << false;
+    QTest::newRow("rounded, second of a product") << QS("(7×exp(1001)) mod 7") << error << false;
+    QTest::newRow("rounded, divisor") << QS("10^50 mod √(2)") << error << false;
+    QTest::newRow("rounded, large divisor") << QS("7 mod exp(1001)") << QS("7") << false;
+    QTest::newRow("rounded, both") << QS("exp(1001) mod exp(999.5)") << QS("5.75574380142e+433") << false;
+    QTest::newRow("rounded, and") << QS("exp(1001)&1") << error << false;
+    QTest::newRow("rounded, and, second") << QS("1&exp(1001)") << error << false;
+    QTest::newRow("rounded, or") << QS("exp(1001)|1") << error << false;
+    QTest::newRow("rounded, shift") << QS("exp(1001)<<1") << error << false;
+    QTest::newRow("rounded, complement") << QS("~exp(1001)") << error << false;
+    QTest::newRow("rounded, sine") << QS("sin(exp(80.5))") << error << false;
+    QTest::newRow("rounded, cosine") << QS("cos(exp(1001))") << error << false;
+    QTest::newRow("rounded, tangent") << QS("tan(exp(1001))") << error << false;
+    QTest::newRow("rounded, last digit") << QS("exp(1001)+1-exp(1001)") << QS("1") << false;
+    QTest::newRow("rounded, small again") << QS("(exp(1001)÷exp(1001)) mod 7") << QS("1") << false;
+    QTest::newRow("rounded, quotient") << QS("exp(1001)÷7") << QS("7.65029787144e+433") << false;
+    QTest::newRow("rounded, small again, times exact") << QS("exp(1001)÷exp(1001)×10^40 mod 7") << QS("4") << false;
+    QTest::newRow("rounded, second of a division") << QS("10^900÷exp(1001) mod 7") << error << false;
+    QTest::newRow("rounded, second of a modulo") << QS("10^880 mod exp(2001) mod 7") << error << false;
+    QTest::newRow("rounded, xor") << QS("exp(1001)⊕1") << error << false;
+    QTest::newRow("rounded, right shift") << QS("exp(1001)>>1") << error << false;
+    QTest::newRow("root, not exact") << QS("10^(1/2)") << QS("3.16227766017") << true;
+    QTest::newRow("power of a fraction") << QS("8^(2/3)") << QS("4") << false;
+    QTest::newRow("exact root, modulo") << QS("(10^80)^(1/2) mod 7") << QS("4") << false;
+    QTest::newRow("exact square root, modulo") << QS("√(10^80) mod 7") << QS("4") << false;
 
     // Combinations took from seconds to minutes. They keep all their digits up to the same size.
     QTest::newRow("combinations") << QS("100000000 nCm 50000000") << QS("2.93993805548e+30102995") << true;

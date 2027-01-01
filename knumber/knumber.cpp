@@ -378,6 +378,7 @@ KNumber::KNumber(double re, double img)
 
 KNumber::KNumber(const KNumber &other)
     : m_value(nullptr)
+    , m_isRounded(other.m_isRounded)
 {
     if (&other != this) {
         m_value = other.m_value->clone();
@@ -416,6 +417,7 @@ KNumber &KNumber::operator=(const KNumber &rhs)
 void KNumber::swap(KNumber &other)
 {
     qSwap(m_value, other.m_value);
+    qSwap(m_isRounded, other.m_isRounded);
 }
 
 KNumber KNumber::integerPart() const
@@ -469,6 +471,10 @@ KNumber KNumber::imaginaryPart() const
 
 void KNumber::simplify()
 {
+    // Close to the limit of the precision, a rounded number can look like an integer.
+    const bool isCloseToLimit = (type() == TypeFloat || type() == TypeComplex) && bits() > mpfr_get_default_prec() - 20;
+    m_isRounded = isCloseToLimit || (m_isRounded && bits() > guardBits);
+
     if (m_value->isInteger()) {
         if (auto const p = dynamic_cast<detail::KNumberInteger *>(m_value)) {
             // NO-OP
@@ -502,6 +508,7 @@ void KNumber::simplify()
 
 KNumber &KNumber::operator+=(const KNumber &rhs)
 {
+    m_isRounded |= rhs.m_isRounded;
     m_value = m_value->add(rhs.m_value);
     simplify();
     return *this;
@@ -509,6 +516,7 @@ KNumber &KNumber::operator+=(const KNumber &rhs)
 
 KNumber &KNumber::operator-=(const KNumber &rhs)
 {
+    m_isRounded |= rhs.m_isRounded;
     m_value = m_value->sub(rhs.m_value);
     simplify();
     return *this;
@@ -516,6 +524,7 @@ KNumber &KNumber::operator-=(const KNumber &rhs)
 
 KNumber &KNumber::operator*=(const KNumber &rhs)
 {
+    m_isRounded |= rhs.m_isRounded;
     m_value = m_value->mul(rhs.m_value);
     simplify();
     return *this;
@@ -530,6 +539,7 @@ KNumber &KNumber::operator/=(const KNumber &rhs)
         return *this;
     }
 
+    m_isRounded |= rhs.m_isRounded;
     m_value = m_value->div(rhs.m_value);
     simplify();
     return *this;
@@ -537,6 +547,12 @@ KNumber &KNumber::operator/=(const KNumber &rhs)
 
 KNumber &KNumber::operator%=(const KNumber &rhs)
 {
+    if (isRemainderLost(rhs)) {
+        *this = NaN;
+        return *this;
+    }
+
+    m_isRounded |= rhs.m_isRounded;
     m_value = m_value->mod(rhs.m_value);
     simplify();
     return *this;
@@ -544,24 +560,40 @@ KNumber &KNumber::operator%=(const KNumber &rhs)
 
 KNumber &KNumber::operator&=(const KNumber &rhs)
 {
+    if (isRounded() || rhs.isRounded()) {
+        *this = NaN;
+        return *this;
+    }
     m_value = m_value->bitwiseAnd(rhs.m_value);
     return *this;
 }
 
 KNumber &KNumber::operator|=(const KNumber &rhs)
 {
+    if (isRounded() || rhs.isRounded()) {
+        *this = NaN;
+        return *this;
+    }
     m_value = m_value->bitwiseOr(rhs.m_value);
     return *this;
 }
 
 KNumber &KNumber::operator^=(const KNumber &rhs)
 {
+    if (isRounded() || rhs.isRounded()) {
+        *this = NaN;
+        return *this;
+    }
     m_value = m_value->bitwiseXor(rhs.m_value);
     return *this;
 }
 
 KNumber &KNumber::operator<<=(const KNumber &rhs)
 {
+    if (isRounded() || rhs.isRounded()) {
+        *this = NaN;
+        return *this;
+    }
     m_value = m_value->bitwiseShift(rhs.m_value);
     return *this;
 }
@@ -569,6 +601,10 @@ KNumber &KNumber::operator<<=(const KNumber &rhs)
 KNumber &KNumber::operator>>=(const KNumber &rhs)
 {
     const KNumber rhs_neg(-rhs);
+    if (isRounded() || rhs.isRounded()) {
+        *this = NaN;
+        return *this;
+    }
     m_value = m_value->bitwiseShift(rhs_neg.m_value);
     return *this;
 }
@@ -661,6 +697,35 @@ bool KNumber::isHuge() const
     }
     auto const p = dynamic_cast<detail::KNumberFloat *>(m_value);
     return p && p->isHuge();
+}
+
+bool KNumber::isRounded() const
+{
+    return m_isRounded || isHuge();
+}
+
+bool KNumber::isRemainderLost(const KNumber &divisor) const
+{
+    // The rounding of either number is multiplied by the quotient.
+    const bool isExact = !isRounded() && !divisor.isRounded() && type() != TypeFloat && divisor.type() != TypeFloat;
+    return !isExact && !divisor.m_value->isZero() && bits() - divisor.bits() > guardBits;
+}
+
+// The size of the integer part, 0 or less below 1.
+qint64 KNumber::bits() const
+{
+    if (m_value->isZero()) {
+        return 0;
+    } else if (auto const p = dynamic_cast<detail::KNumberInteger *>(m_value)) {
+        return static_cast<qint64>(mpz_sizeinbase(p->m_mpz, 2));
+    } else if (auto const p = dynamic_cast<detail::KNumberFraction *>(m_value)) {
+        return static_cast<qint64>(mpz_sizeinbase(mpq_numref(p->m_mpq), 2)) - static_cast<qint64>(mpz_sizeinbase(mpq_denref(p->m_mpq), 2));
+    } else if (auto const p = dynamic_cast<detail::KNumberFloat *>(m_value)) {
+        return mpfr_get_exp(p->m_mpfr);
+    } else if (auto const p = dynamic_cast<detail::KNumberComplex *>(m_value)) {
+        return mpfr_regular_p(mpc_realref(p->m_mpc)) ? mpfr_get_exp(mpc_realref(p->m_mpc)) : 0;
+    }
+    return 0;
 }
 
 quint64 KNumber::toUint64() const

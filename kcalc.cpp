@@ -2424,7 +2424,7 @@ void KCalculator::slotSetNumeralMode()
 //------------------------------------------------------------------------------
 void KCalculator::slotBaseModeAmountChanged(const KNumber &number)
 {
-    if (number.isHuge()) {
+    if (number.isRounded()) {
         numeralSystemView->clearNumber();
         return;
     }

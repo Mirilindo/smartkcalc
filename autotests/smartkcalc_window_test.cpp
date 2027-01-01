@@ -1527,6 +1527,28 @@ private Q_SLOTS:
     }
 
     // Only the first digits of 9^9^9 are known, not its last 64 bits.
+    // exp(1001) has 435 digits, and only the first ones are known: 3 was shown for the remainder.
+    void testRoundedNumberHasNoRemainder()
+    {
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        auto *const result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"));
+        const auto press = [this](const char *keys) {
+            const auto names = QString::fromLatin1(keys).split(QLatin1Char(' '));
+            for (const QString &name : names) {
+                m_calc->findChild<QAbstractButton *>(QS("pb") + name)->click();
+            }
+        };
+        press("AllClear Shift Ln 1 0 0 1 ParenClose Mod 7 Equal");
+        QCOMPARE(result->text(), QS("Math error"));
+        press("AllClear Shift Ln 1 0 0 1 ParenClose Equal");
+        QVERIFY2(result->text().endsWith(QS("e+434")), qPrintable(result->text()));
+        press("Mod 7 Equal"); // from the result
+        QCOMPARE(result->text(), QS("Math error"));
+        press("AllClear Shift Ln 1 0 0 0 ParenClose Mod 7 Equal");
+        QVERIFY2(result->text().startsWith(QS("6,226")), qPrintable(result->text()));
+        press("AllClear");
+    }
+
     void testHugeNumbersInOtherBases()
     {
         const auto click = [this](const char *name) {
