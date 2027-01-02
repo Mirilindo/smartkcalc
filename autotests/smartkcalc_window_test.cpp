@@ -1140,6 +1140,71 @@ private Q_SLOTS:
         QVERIFY(dialog->findChild<QLineEdit *>(QS("kcfg_valueConstant5"))->text() != QS("101325"));
     }
 
+    // Alt+1 to Alt+7 were declared, and erased when the keys got their text.
+    void testConstantShortcuts()
+    {
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QStringList names;
+        QStringList values;
+        for (int i = 0; i < 7; ++i) {
+            names << KCalcSettings::nameConstant(i);
+            values << KCalcSettings::valueConstant(i);
+            KCalcSettings::setValueConstant(i, QString::number(11 * (i + 1)));
+        }
+        const auto restore = qScopeGuard([&]() {
+            for (int i = 0; i < 7; ++i) {
+                KCalcSettings::setNameConstant(i, names.at(i));
+                KCalcSettings::setValueConstant(i, values.at(i));
+            }
+            QMetaObject::invokeMethod(m_calc.get(), "changeButtonNames");
+            QMetaObject::invokeMethod(m_calc.get(), "slotConstantsShow", Q_ARG(bool, false));
+            QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode");
+            input->reset(true);
+        });
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotConstantsShow", Q_ARG(bool, true)));
+        activate(m_calc.get());
+        const auto press = [&](int i) {
+            QTest::keyClick(m_calc->windowHandle(), static_cast<Qt::Key>(Qt::Key_1 + i), Qt::AltModifier);
+        };
+        for (const bool inTheLine : {false, true}) {
+            for (int i = 0; i < 7; ++i) {
+                input->reset(true);
+                if (inTheLine) {
+                    QTest::mouseClick(input, Qt::LeftButton);
+                    QVERIFY(input->hasFocus());
+                }
+                press(i);
+                QTRY_COMPARE(input->text(), QString::number(11 * (i + 1)));
+            }
+        }
+
+        // Another name for the key, then Shift on and off: the shortcut stays.
+        KCalcSettings::setNameConstant(6, QS("atm"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "changeButtonNames"));
+        m_calc->findChild<QAbstractButton *>(QS("pbShift"))->click();
+        m_calc->findChild<QAbstractButton *>(QS("pbShift"))->click();
+        auto *const c7 = m_calc->findChild<QAbstractButton *>(QS("pbC7"));
+        QCOMPARE(c7->text(), QS("atm"));
+        input->reset(true);
+        press(6);
+        QTRY_COMPARE(input->text(), QS("77"));
+
+        // Shown while Ctrl is held, as for the other keys.
+        QTest::keyPress(m_calc.get(), Qt::Key_Control);
+        QCOMPARE(c7->text(), QKeySequence(QS("Alt+7")).toString(QKeySequence::NativeText));
+        QTest::keyRelease(m_calc.get(), Qt::Key_Control);
+        QCOMPARE(c7->text(), QS("atm"));
+
+        // Nothing where the keys are hidden.
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetSimpleMode"));
+        input->reset(true);
+        input->clearFocus(); // in the line, Alt+1 types a 1
+        press(0);
+        QCoreApplication::processEvents();
+        QCOMPARE(input->text(), QString());
+    }
+
     void testConstantsKeepTheirValue_data()
     {
         QTest::addColumn<QString>("before"); // in C1
