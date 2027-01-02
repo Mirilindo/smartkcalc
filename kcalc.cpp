@@ -1055,6 +1055,8 @@ void KCalculator::slotBaseSelected()
         (m_numButtonGroup->buttons().at(i))->setEnabled(false);
     }
 
+    showHexDigits(m_baseMode == 16);
+
     // Only enable the decimal point in decimal
     pbPeriod->setEnabled(currentBase == KCalcNumberBase::NbDecimal);
 
@@ -1215,6 +1217,21 @@ void KCalculator::slotShifttoggled(bool flag)
 void KCalculator::enableReciprocalKey()
 {
     pbReci->setEnabled(m_baseMode == 10 || m_shiftMode);
+}
+
+//------------------------------------------------------------------------------
+// Name: showHexDigits
+// Desc: A to F are only there in hexadecimal; the other keys of the left pad take their room
+//------------------------------------------------------------------------------
+void KCalculator::showHexDigits(bool shown)
+{
+    if (pbA->isHidden() != shown) {
+        return;
+    }
+    for (int i = 10; i < 16; ++i) {
+        m_numButtonGroup->button(i)->setVisible(shown);
+    }
+    forceResizeEvent(); // the size of the text depends on the width of the keys
 }
 
 //------------------------------------------------------------------------------
@@ -2585,9 +2602,7 @@ void KCalculator::showLogicButtons(bool toggled)
 
         connect(calc_display, &KCalcDisplay::changedAmount, this, &KCalculator::slotBaseModeAmountChanged);
 
-        for (int i = 10; i < 16; ++i) {
-            (m_numButtonGroup->button(i))->show();
-        }
+        showHexDigits(m_baseMode == 16);
     } else {
         base_selector->hide();
         mBitset->setEnabled(false);
@@ -2604,9 +2619,7 @@ void KCalculator::showLogicButtons(bool toggled)
 
         connect(calc_display, &KCalcDisplay::changedAmount, this, &KCalculator::slotBaseModeAmountChanged);
 
-        for (int i = 10; i < 16; ++i) {
-            (m_numButtonGroup->button(i))->hide();
-        }
+        showHexDigits(false);
     }
 }
 

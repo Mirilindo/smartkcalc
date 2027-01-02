@@ -2927,8 +2927,54 @@ private Q_SLOTS:
         QTRY_VERIFY(geometry("pbCmp").isValid());
         QVERIFY(level(geometry("pbCmp").top(), geometry("pbPower").top()));
         QVERIFY(level(geometry("pbCmp").bottom(), geometry("pbEE").bottom()));
-        QVERIFY(level(geometry("pbF").top(), geometry("pbPower").top()));
-        QVERIFY(level(geometry("pbF").bottom(), geometry("pbEE").bottom()));
+    }
+
+    // A to F have the same size, and are only there in hexadecimal.
+    void testHexDigits()
+    {
+        const uint savedBase = KCalcSettings::baseMode();
+        const auto restore = qScopeGuard([this, savedBase] {
+            m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+            QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode");
+            KCalcSettings::setBaseMode(savedBase);
+        });
+        const auto key = [this](const QString &name) {
+            return m_calc->findChild<QAbstractButton *>(name);
+        };
+        const auto shown = [&key] {
+            QString letters;
+            for (const QChar letter : QS("ABCDEF")) {
+                letters += key(QS("pb") + letter)->isVisible() ? QString(letter) : QString();
+            }
+            return letters;
+        };
+        // Started in the base of the last time.
+        for (const uint base : {10U, 16U}) {
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+            QCOMPARE(shown(), QString());
+            KCalcSettings::setBaseMode(base);
+            QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+            QCOMPARE(shown(), base == 16 ? QS("ABCDEF") : QString());
+        }
+        m_calc->resize(700, 500);
+        for (const char *const base : {"hexButton", "octButton", "hexButton", "binButton", "hexButton", "decButton"}) {
+            key(QLatin1String(base))->click();
+            const bool hexadecimal = qstrcmp(base, "hexButton") == 0;
+            QCOMPARE(shown(), hexadecimal ? QS("ABCDEF") : QString());
+            if (hexadecimal) {
+                QTRY_VERIFY(key(QS("pbA"))->x() > key(QS("pbMod"))->geometry().right());
+                for (const QChar letter : QS("BCDEF")) {
+                    const QSize size = key(QS("pb") + letter)->size();
+                    QCOMPARE(size.width(), key(QS("pbA"))->width());
+                    QVERIFY(qAbs(size.height() - key(QS("pbA"))->height()) <= 1);
+                }
+                // Six for seven rows: they fill the whole height.
+                QVERIFY(qAbs(key(QS("pbA"))->y() - key(QS("pbMod"))->y()) <= 1);
+                QVERIFY(qAbs(key(QS("pbF"))->geometry().bottom() - key(QS("pbEE"))->geometry().bottom()) <= 1);
+            } else {
+                QTRY_VERIFY(qAbs(key(QS("pbMod"))->width() - key(QS("pb7"))->width()) <= 1); // as wide as the digits
+            }
+        }
     }
 
     void testCtrlHeldAndReleasedInTheWindow()

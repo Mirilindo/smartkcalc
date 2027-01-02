@@ -162,6 +162,7 @@ private:
     QString m_resultNote; // the one that = keeps on display
     void showStatResult(const QString &label);
     void enableReciprocalKey();
+    void showHexDigits(bool shown);
 
     // button sets
     void showMemButtons(bool toggled);

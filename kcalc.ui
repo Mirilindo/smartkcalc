@@ -412,22 +412,6 @@
             </property>
            </widget>
           </item>
-          <item row="1" column="4">
-           <widget class="KCalcButton" name="pbB">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>B</string>
-            </property>
-            <property name="shortcut">
-             <string>B</string>
-            </property>
-           </widget>
-          </item>
           <item row="1" column="2">
            <widget class="KCalcButton" name="pbOR">
             <property name="sizePolicy">
@@ -441,22 +425,6 @@
             </property>
             <property name="text">
              <string>OR</string>
-            </property>
-           </widget>
-          </item>
-          <item row="4" column="4">
-           <widget class="KCalcButton" name="pbE">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>E</string>
-            </property>
-            <property name="shortcut">
-             <string>E</string>
             </property>
            </widget>
           </item>
@@ -495,22 +463,6 @@
             </property>
             <property name="shortcut">
              <string>Alt+2</string>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="4">
-           <widget class="KCalcButton" name="pbC">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>C</string>
-            </property>
-            <property name="shortcut">
-             <string>C</string>
             </property>
            </widget>
           </item>
@@ -603,22 +555,6 @@
             </property>
            </widget>
           </item>
-          <item row="5" column="4" rowspan="2">
-           <widget class="KCalcButton" name="pbF">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>F</string>
-            </property>
-            <property name="shortcut">
-             <string>F</string>
-            </property>
-           </widget>
-          </item>
           <item row="0" column="2">
            <widget class="KCalcButton" name="pbAND">
             <property name="sizePolicy">
@@ -667,37 +603,105 @@
             </property>
            </widget>
           </item>
-          <item row="0" column="4">
-           <widget class="KCalcButton" name="pbA">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>A</string>
-            </property>
-            <property name="shortcut">
-             <string>A</string>
-            </property>
-           </widget>
-          </item>
-          <item row="3" column="4">
-           <widget class="KCalcButton" name="pbD">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="text">
-             <string>D</string>
-            </property>
-            <property name="shortcut">
-             <string>D</string>
-            </property>
-           </widget>
+          <item row="0" column="4" rowspan="7">
+           <layout class="QVBoxLayout" name="hexDigitsLayout" stretch="1,1,1,1,1,1">
+            <item>
+             <widget class="KCalcButton" name="pbA">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>A</string>
+              </property>
+              <property name="shortcut">
+               <string>A</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="KCalcButton" name="pbB">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>B</string>
+              </property>
+              <property name="shortcut">
+               <string>B</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="KCalcButton" name="pbC">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>C</string>
+              </property>
+              <property name="shortcut">
+               <string>C</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="KCalcButton" name="pbD">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>D</string>
+              </property>
+              <property name="shortcut">
+               <string>D</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="KCalcButton" name="pbE">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>E</string>
+              </property>
+              <property name="shortcut">
+               <string>E</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="KCalcButton" name="pbF">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>F</string>
+              </property>
+              <property name="shortcut">
+               <string>F</string>
+              </property>
+             </widget>
+            </item>
+           </layout>
           </item>
           <item row="0" column="5">
            <widget class="KCalcConstButton" name="pbC1">
