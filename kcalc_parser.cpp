@@ -442,11 +442,14 @@ KCalcToken::TokenCode KCalcParser::stringToToken(const QString &buffer, int &ind
         return KCalcToken::TokenCode::Im;
     }
 
-    if (index + 2 <= buffer.size()) {
-        s = buffer.sliced(index, 2);
-        if (constantSymbolToValue(s)) {
-            index += 2;
-            return KCalcToken::TokenCode::Knumber;
+    // The longest first: "atm", then "a₀".
+    for (const int length : {3, 2}) {
+        if (index + length <= buffer.size()) {
+            s = buffer.sliced(index, length);
+            if (constantSymbolToValue(s)) {
+                index += length;
+                return KCalcToken::TokenCode::Knumber;
+            }
         }
     }
     if (s.startsWith(onesCompStr)) {

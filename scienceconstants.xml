@@ -20,6 +20,10 @@
     <description>
     </description>
   </constant>
+  <constant name="Reduced Planck Constant" symbol="ℏ" category="nuclear" value="1.05457181764616e-34">
+    <description>
+    </description>
+  </constant>
   <constant name="Gravitational Constant" symbol="G" category="gravitation" value="6.67430e-11">
     <description>
     </description>
@@ -41,6 +45,26 @@
     </description>
   </constant>
   <constant name="Fine-Structure Constant" symbol="α" category="nuclear" value="7.2973525643e-3">
+    <description>
+    </description>
+  </constant>
+  <constant name="Electron Mass" symbol="mₑ" category="nuclear" value="9.1093837139e-31">
+    <description>
+    </description>
+  </constant>
+  <constant name="Proton Mass" symbol="mₚ" category="nuclear" value="1.67262192595e-27">
+    <description>
+    </description>
+  </constant>
+  <constant name="Neutron Mass" symbol="mₙ" category="nuclear" value="1.67492750056e-27">
+    <description>
+    </description>
+  </constant>
+  <constant name="Bohr Radius" symbol="a₀" category="nuclear" value="5.29177210544e-11">
+    <description>
+    </description>
+  </constant>
+  <constant name="Rydberg Constant" symbol="R∞" category="nuclear" value="10973731.568157">
     <description>
     </description>
   </constant>
@@ -70,6 +94,14 @@
     </description>
   </constant>
   <constant name="Avogadro's Number" symbol="Nₐ" category="thermodynamics" value="6.02214076e23">
+    <description>
+    </description>
+  </constant>
+  <constant name="Faraday Constant" symbol="ℱ" category="thermodynamics" value="96485.3321233100184">
+    <description>
+    </description>
+  </constant>
+  <constant name="Standard Atmosphere" symbol="atm" category="thermodynamics" value="101325">
     <description>
     </description>
   </constant>

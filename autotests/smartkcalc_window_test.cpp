@@ -2285,6 +2285,14 @@ private Q_SLOTS:
         QTest::newRow("Avogadro's Number") << QS("Nₐ") << QS("6,02214076e+23");
         QTest::newRow("Molar Gas Constant") << QS("R") << QS("8,31446261815");
         QTest::newRow("Stefan-Boltzmann Constant") << QS("σ") << QS("5,67037441918e-08");
+        QTest::newRow("Reduced Planck Constant") << QS("ℏ") << QS("1,05457181765e-34");
+        QTest::newRow("Electron Mass") << QS("mₑ") << QS("9,1093837139e-31");
+        QTest::newRow("Proton Mass") << QS("mₚ") << QS("1,67262192595e-27");
+        QTest::newRow("Neutron Mass") << QS("mₙ") << QS("1,67492750056e-27");
+        QTest::newRow("Bohr Radius") << QS("a₀") << QS("5,29177210544e-11");
+        QTest::newRow("Rydberg Constant") << QS("R∞") << QS("10973731,5682");
+        QTest::newRow("Faraday Constant") << QS("ℱ") << QS("96485,3321233");
+        QTest::newRow("Standard Atmosphere") << QS("atm") << QS("101325");
         QTest::newRow("Earth Acceleration") << QS("g") << QS("9,80665");
     }
 
@@ -2309,6 +2317,44 @@ private Q_SLOTS:
         m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
         const QString result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
         input->reset(true);
+        QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
+    }
+
+    // A symbol is up to three characters long, and must not hide what was there before.
+    void testConstantsInACalculation_data()
+    {
+        QTest::addColumn<int>("base");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("E=mc²") << 10 << QS("mₑ×c²") << QS("8,18710578797e-14");
+        QTest::newRow("no × sign") << 10 << QS("2atm") << QS("202650");
+        QTest::newRow("at the end") << 10 << QS("1÷a₀×a₀") << QS("1");
+        QTest::newRow("R alone") << 10 << QS("R-8,31446261815324") << QS("0");
+        QTest::newRow("Faraday") << 10 << QS("Nₐ×ᵉ-ℱ") << QS("0");
+        QTest::newRow("atan") << 10 << QS("atan(1)") << QS("45");
+        QTest::newRow("atanh") << 10 << QS("atanh(0)") << QS("0");
+        QTest::newRow("unfinished atm") << 10 << QS("at") << QS("Syntax error");
+        QTest::newRow("hexadecimal atm") << 16 << QS("atm") << QS("18B CD");
+        QTest::newRow("hexadecimal a") << 16 << QS("a+1") << QS("B");
+        QTest::newRow("hexadecimal F") << 16 << QS("F+1") << QS("10");
+    }
+
+    void testConstantsInACalculation()
+    {
+        QFETCH(const int, base);
+        QFETCH(const QString, line);
+        QFETCH(const QString, expected);
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), base == 16 ? "slotSetNumeralMode" : "slotSetScienceMode"));
+        m_calc->findChild<QAbstractButton *>(base == 16 ? QS("hexButton") : QS("decButton"))->click();
+        m_calc->findChild<QAbstractButton *>(QS("degRadio"))->click();
+        input->reset(true);
+        input->insert(line);
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        const QString result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        input->reset(true);
+        m_calc->findChild<QAbstractButton *>(QS("decButton"))->click();
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
         QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
     }
 
