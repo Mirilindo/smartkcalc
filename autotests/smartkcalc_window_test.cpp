@@ -2383,6 +2383,26 @@ private Q_SLOTS:
         testMathematicalConstantsHaveEnoughDigits(); // the same way: in radians, with that many digits
     }
 
+    // A rounded number this large has no digit after the point: it becomes an integer, which kept
+    // about 20 digits only.
+    void testLargeRoundedNumbersKeepTheirDigits_data()
+    {
+        QTest::addColumn<int>("digits");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("power of 10") << 30 << QS("⏨(57,8)") << QS("6,30957344480193249434360136622e+57");
+        QTest::newRow("power of 2") << 30 << QS("2^200,5") << QS("2,27255357608436091614165790295e+60");
+        QTest::newRow("negative") << 30 << QS("-2^200,5") << QS("-2,27255357608436091614165790295e+60");
+        QTest::newRow("no longer complex") << 30 << QS("2^200,5+i-i") << QS("2,27255357608436091614165790295e+60");
+        QTest::newRow("its logarithm") << 12 << QS("log(⏨(57,8))-57,8") << QS("0");
+        QTest::newRow("exp and ln") << 12 << QS("ln(exp(90,8))-90,8") << QS("0");
+    }
+
+    void testLargeRoundedNumbersKeepTheirDigits()
+    {
+        testMathematicalConstantsHaveEnoughDigits(); // the same way: in radians, with that many digits
+    }
+
     // They came from a list with less than 40 digits, and up to 200 can be displayed.
     void testMathematicalConstantsHaveEnoughDigits_data()
     {

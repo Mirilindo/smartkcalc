@@ -81,13 +81,7 @@ KNumberInteger::KNumberInteger(const KNumberFloat *value)
 {
     mpz_init(m_mpz);
 
-    mpf_t mpf;
-    mpf_init(mpf);
-
-    mpfr_get_f(mpf, value->m_mpfr, KNumberFloat::rounding_mode);
-    mpz_set_f(m_mpz, mpf);
-
-    mpf_clear(mpf);
+    mpfr_get_z(m_mpz, value->m_mpfr, MPFR_RNDZ);
 }
 
 KNumberInteger::KNumberInteger(const KNumberFraction *value)
@@ -98,14 +92,8 @@ KNumberInteger::KNumberInteger(const KNumberFraction *value)
 
 KNumberInteger::KNumberInteger(const KNumberComplex *value)
 {
-    mpf_t mpf;
-    mpf_init(mpf);
-    mpfr_get_f(mpf, mpc_realref(value->m_mpc), KNumberFloat::rounding_mode);
-
     mpz_init(m_mpz);
-    mpz_set_f(m_mpz, mpf);
-
-    mpf_clear(mpf);
+    mpfr_get_z(m_mpz, mpc_realref(value->m_mpc), MPFR_RNDZ);
 }
 
 KNumberBase *KNumberInteger::clone()
