@@ -40,7 +40,8 @@ of the decimal marker: `1 234 567.891 234`.
 
 **A display that says what is set.** It is dark in both schemes, and it is where the angle unit
 and the numeral system are chosen. In numeral system mode it also shows the value in the other
-bases. It keeps the same size from one mode to the next.
+bases. It keeps the same size from one mode to the next. After `=`, the result stays on display,
+below the calculation it comes from.
 
 **Keys that tell their state.** `Shift` lights up while it is on, and `Hyp` lights up together with
 the keys it acts on. The `)` key shows how many parentheses are still open.
@@ -49,8 +50,12 @@ the keys it acts on. The `)` key shows how many parentheses are still open.
 **A rearranged Simple keypad:** parentheses, clear and result keys placed for a more familiar
 reach, and consistent column and row spacing.
 
-Everything else — arithmetic, trigonometry, logic, statistics, numeral systems, the whole
-calculator engine — is upstream KCalc, untouched.
+**Corrected calculations.** The calculator engine is the one of KCalc, with fixes: more digits
+are kept than the display shows, a calculation goes on from the exact result after `=`, and powers,
+percentages and the numeral systems follow the usual conventions. The
+[release notes](https://github.com/Mirilindo/smartkcalc/releases) give the details.
+
+Everything else is upstream KCalc.
 
 ## Install
 

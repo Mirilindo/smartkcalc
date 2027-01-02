@@ -31,8 +31,9 @@
       column and row spacing.</li>
     </ul>
     <p>
-      All calculator functionality (arithmetic, trigonometry, logic operations, statistics,
-      numeral systems) is unchanged from upstream KCalc.
+      The calculator engine is the one of KCalc, with fixes: more digits are kept than the
+      display shows, and powers, percentages and the numeral systems follow the usual
+      conventions.
     </p>
   </description>
   <url type="homepage">https://github.com/mirilindo/smartkcalc</url>
@@ -43,6 +44,29 @@
   </provides>
   <launchable type="desktop-id">io.github.mirilindo.smartkcalc.desktop</launchable>
   <releases>
+    <release version="1.2.0" date="2027-01-02">
+      <description>
+        <p>Bug fix release: many wrong results are now right, and the window no longer freezes on
+        huge numbers.</p>
+        <ul>
+          <li>Calculations keep 20 more digits than the display shows, and go on from the exact
+          result after =: 1÷3, then ×3, gives 1.</li>
+          <li>Right results for percentages in parentheses or after a sign, modulo with decimals,
+          the exponent key, and the square of a negative result.</li>
+          <li>Usual order of operations: 2^3^2 is 2^(3^2), and nCm comes before × and ÷. The sign
+          key belongs to the number: 3 ± x² is 9.</li>
+          <li>Hexadecimal, octal and binary calculate with integers, keep the sign of a result, and
+          convert it when the base changes. The memory is recalled in the current base.</li>
+          <li>Huge powers, factorials, combinations and bit shifts no longer freeze or close the
+          window.</li>
+          <li>The result stays on display after =, below the calculation it comes from.</li>
+          <li>Statistics results can be used by the next key, and give an error when there is not
+          enough data.</li>
+          <li>Ctrl+Z works on numbers with grouped digits, and = can be typed in the input
+          line.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.1.0" date="2026-12-30">
       <description>
         <p>A new look, and keys that show their state.</p>
@@ -101,27 +125,27 @@
   <screenshots>
     <screenshot type="default">
       <caption>Simple mode, light scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/simple-light.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.2.0/screenshots/simple-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Simple mode, dark scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/simple-dark.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.2.0/screenshots/simple-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Science mode, with SI digit grouping</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/science-light.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.2.0/screenshots/science-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Science mode, dark scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/science-dark.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.2.0/screenshots/science-dark.png</image>
     </screenshot>
     <screenshot>
       <caption>Numeral system mode in hexadecimal, light scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/numeral-light.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.2.0/screenshots/numeral-light.png</image>
     </screenshot>
     <screenshot>
       <caption>Numeral system mode in hexadecimal, dark scheme</caption>
-      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.1.0/screenshots/numeral-dark.png</image>
+      <image>https://raw.githubusercontent.com/mirilindo/smartkcalc/v1.2.0/screenshots/numeral-dark.png</image>
     </screenshot>
   </screenshots>
   <content_rating type="oars-1.1"/>
