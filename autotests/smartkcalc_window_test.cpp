@@ -2387,6 +2387,38 @@ private Q_SLOTS:
         testMathematicalConstantsHaveEnoughDigits(); // the same way: in radians, with that many digits
     }
 
+    // MPC takes as many digits as the difference between the two parts of a complex number: with the
+    // first ones, the window never answered.
+    void testVeryDifferentPartsDoNotFreeze_data()
+    {
+        QTest::addColumn<int>("digits");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("as typed") << 12 << QS("acos(atanh(exp(99999999)))") << QS("Math error");
+        QTest::newRow("function, small real part") << 12 << QS("cosh(exp(-99999999)+2i)") << QS("Math error");
+        QTest::newRow("function, small imaginary part") << 12 << QS("sin(2+i×exp(-99999999))") << QS("Math error");
+        QTest::newRow("function, large number") << 12 << QS("atan(exp(99999999)+2i)") << QS("Math error");
+        QTest::newRow("power of 10") << 12 << QS("⏨(2+i×exp(-99999999))") << QS("Math error");
+        QTest::newRow("reciprocal") << 12 << QS("(2+i×exp(-99999999))⁻¹") << QS("Math error");
+        QTest::newRow("division by it") << 12 << QS("3÷(2+i×exp(-99999999))") << QS("Math error");
+        QTest::newRow("division of it") << 12 << QS("(exp(99999999)+2i)÷(1+i)") << QS("Math error");
+        QTest::newRow("integer power") << 12 << QS("(2+i×exp(-99999999))^5") << QS("Math error");
+        QTest::newRow("power with decimals") << 12 << QS("(2+i×exp(-99999999))^2,5") << QS("Math error");
+        QTest::newRow("cube root") << 12 << QS("∛(2+i×exp(-99999999))") << QS("Math error");
+        QTest::newRow("as an exponent") << 12 << QS("(1+i)^(2+i×exp(-99999999))") << QS("Math error");
+        QTest::newRow("small exponent") << 12 << QS("i^exp(-99999999)") << QS("Math error");
+        QTest::newRow("large real number") << 12 << QS("asin(exp(99999999))") << QS("1,57079632679+99999999,6931i");
+        QTest::newRow("large, two similar parts") << 12 << QS("(3+4i)^60000÷(1+i)") << QS("8,7319767788e+41937-7,03544356229e+41937i");
+        QTest::newRow("large reciprocal") << 12 << QS("((1+i)^200000)⁻¹") << QS("1,0009989038e-30103");
+        QTest::newRow("small parts") << 12 << QS("(2+i×exp(-999))^5") << QS("32+1,10383094666e-432i");
+        QTest::newRow("only small") << 12 << QS("sin(exp(-99999999)×(1+i))÷exp(-99999999)") << QS("1+i");
+    }
+
+    void testVeryDifferentPartsDoNotFreeze()
+    {
+        testMathematicalConstantsHaveEnoughDigits(); // the same way: in radians, with that many digits
+    }
+
     // Exactly in the middle, a number is rounded up, like with fixed decimals. In binary it was often
     // a little below.
     void testMiddleIsRoundedUp_data()

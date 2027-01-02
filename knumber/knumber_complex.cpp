@@ -12,6 +12,8 @@
 
 #include <mpfr.h>
 
+#include <cstdlib>
+
 #include <QDebug>
 #include <QScopedArrayPointer>
 
@@ -40,6 +42,34 @@ bool KNumberComplex::isTiny() const
     return isTinyPart(mpc_realref(m_mpc)) && isTinyPart(mpc_imagref(m_mpc));
 }
 
+// Where there is no such term, a difference of 65536 bits, about 20000 digits, takes a second. Far
+// beyond it there is an error instead of a window that does not answer. The division is faster.
+static constexpr mpfr_exp_t largestDifference = 65536;
+static constexpr mpfr_exp_t largestDifferenceInDivision = 64 * largestDifference;
+
+// For the powers and the divisions, only the difference between the two parts counts.
+bool KNumberComplex::isUneven(mpfr_exp_t limit) const
+{
+    mpfr_srcptr re = mpc_realref(m_mpc);
+    mpfr_srcptr im = mpc_imagref(m_mpc);
+    return mpfr_regular_p(re) && mpfr_regular_p(im) && std::abs(mpfr_get_exp(re) - mpfr_get_exp(im)) > limit;
+}
+
+// For the other functions, the difference with 1 counts too.
+bool KNumberComplex::isExtreme() const
+{
+    const auto isExtremePart = [](mpfr_srcptr part) {
+        return mpfr_regular_p(part) && std::abs(mpfr_get_exp(part)) > largestDifference;
+    };
+    return isExtremePart(mpc_realref(m_mpc)) || isExtremePart(mpc_imagref(m_mpc));
+}
+
+KNumberBase *KNumberComplex::undefined()
+{
+    delete this;
+    return new KNumberError(KNumberError::Undefined);
+}
+
 template<int F(mpc_ptr rop, mpc_srcptr op)>
 KNumberBase *KNumberComplex::execute_mpc_func()
 {
@@ -50,6 +80,9 @@ KNumberBase *KNumberComplex::execute_mpc_func()
 template<int F(mpc_ptr rop, mpc_srcptr op, mpc_rnd_t rnd)>
 KNumberBase *KNumberComplex::execute_mpc_func()
 {
+    if (isExtreme() && !isReal()) {
+        return undefined();
+    }
     F(m_mpc, m_mpc, rounding_mode);
     return ensureIsValid();
 }
@@ -282,6 +315,9 @@ KNumberBase *KNumberComplex::div(KNumberBase *rhs)
         KNumberComplex c(p);
         return div(&c);
     } else if (auto const p = dynamic_cast<KNumberComplex *>(rhs)) {
+        if (p->isUneven(largestDifferenceInDivision) || (isUneven(largestDifferenceInDivision) && !p->isReal())) {
+            return undefined();
+        }
         mpc_div(m_mpc, m_mpc, p->m_mpc, rounding_mode);
         return this;
     } else if (auto const p = dynamic_cast<KNumberError *>(rhs)) {
@@ -368,6 +404,10 @@ KNumberBase *KNumberComplex::sqrt()
 
 KNumberBase *KNumberComplex::cbrt()
 {
+    if (isUneven(largestDifference)) {
+        return undefined();
+    }
+
     mpq_t oneThird;
     mpq_init(oneThird);
     mpq_set_ui(oneThird, 1, 3);
@@ -489,13 +529,23 @@ KNumberBase *KNumberComplex::atanh()
 
 KNumberBase *KNumberComplex::pow(KNumberBase *rhs)
 {
+    if (isUneven(largestDifference)) {
+        return undefined();
+    }
+
     if (auto const p = dynamic_cast<KNumberInteger *>(rhs)) {
         mpc_pow_z(m_mpc, m_mpc, p->m_mpz, rounding_mode);
         return this;
     } else if (auto const p = dynamic_cast<KNumberFloat *>(rhs)) {
+        if (KNumberComplex(p).isExtreme()) {
+            return undefined();
+        }
         mpc_pow_fr(m_mpc, m_mpc, p->m_mpfr, rounding_mode);
         return this;
     } else if (auto const p = dynamic_cast<KNumberFraction *>(rhs)) {
+        if (KNumberComplex(p).isExtreme()) {
+            return undefined();
+        }
         KNumberFloat f(p);
         mpc_pow_fr(m_mpc, m_mpc, f.m_mpfr, rounding_mode);
         return this;
@@ -505,6 +555,9 @@ KNumberBase *KNumberComplex::pow(KNumberBase *rhs)
             mpc_mul(m_mpc, m_mpc, p->m_mpc, rounding_mode);
             mpfr_set_ui(mpc_realref(m_mpc), 1, KNumberFloat::rounding_mode);
             return this;
+        }
+        if (p->isExtreme() && !isZero()) {
+            return undefined();
         }
         return execute_mpc_func<::mpc_pow>(p->m_mpc);
     } else if (auto const p = dynamic_cast<KNumberError *>(rhs)) {
@@ -636,7 +689,8 @@ KNumberBase *KNumberComplex::log10()
         delete this;
         return new KNumberError(KNumberError::NegativeInfinity);
     } else {
-        return execute_mpc_func<::mpc_log10>();
+        mpc_log10(m_mpc, m_mpc, rounding_mode);
+        return ensureIsValid();
     }
 }
 
@@ -646,7 +700,8 @@ KNumberBase *KNumberComplex::ln()
         delete this;
         return new KNumberError(KNumberError::NegativeInfinity);
     } else {
-        return execute_mpc_func<::mpc_log>();
+        mpc_log(m_mpc, m_mpc, rounding_mode);
+        return ensureIsValid();
     }
 }
 
@@ -664,10 +719,9 @@ KNumberBase *KNumberComplex::exp10()
     mpfr_init(ln10);
     mpfr_log_ui(ln10, 10, KNumberFloat::rounding_mode);
     mpc_mul_fr(m_mpc, m_mpc, ln10, rounding_mode);
-    mpc_exp(m_mpc, m_mpc, rounding_mode);
     mpfr_clear(ln10);
 
-    return this;
+    return exp();
 }
 
 KNumberBase *KNumberComplex::exp()

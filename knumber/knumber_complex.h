@@ -112,6 +112,9 @@ public:
 private:
     KNumberBase *ensureIsValid();
     bool isTiny() const;
+    bool isUneven(mpfr_exp_t limit) const;
+    bool isExtreme() const;
+    KNumberBase *undefined();
 
     template<int F(mpc_ptr rop, mpc_srcptr op)>
     KNumberBase *execute_mpc_func();
