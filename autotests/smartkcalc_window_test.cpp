@@ -2367,11 +2367,15 @@ private Q_SLOTS:
         QTest::newRow("sum of logarithms") << 12 << QS("ln(2)+ln(3)-ln(6)") << QS("0");
         QTest::newRow("tangent") << 12 << QS("tan(π÷4)-1") << QS("0");
         QTest::newRow("written as an addition") << 12 << QS("-5+∛(5)³") << QS("0");
+        QTest::newRow("several roundings") << 12 << QS("cosh(3)²-sinh(3)²-1") << QS("0");
+        QTest::newRow("product of two roots") << 12 << QS("(√(56)+1)×(√(56)-1)-56+1") << QS("0");
+        QTest::newRow("seventh root") << 12 << QS("(901⌄7)^7-901") << QS("0");
         QTest::newRow("its inverse") << 12 << QS("1÷(∛(5)³-5)") << QS("Math error");
         QTest::newRow("50 digits") << 50 << QS("∛(5)³-5") << QS("0");
         QTest::newRow("200 digits") << 200 << QS("∛(7)³-7") << QS("0");
         QTest::newRow("small, but right") << 12 << QS("1-tanh(20)") << QS("8,49670851058e-18");
         QTest::newRow("small difference") << 12 << QS("√(5)+10^(-18)-√(5)") << QS("1e-18");
+        QTest::newRow("smaller, but still right") << 12 << QS("√(5)+2^(-94)-√(5)") << QS("5,04870979341e-29");
         QTest::newRow("exact numbers") << 12 << QS("1+10^(-60)-1") << QS("1e-60");
         QTest::newRow("nothing to subtract from") << 12 << QS("0-exp(-200,5)") << QS("-8,39375673336e-88");
         QTest::newRow("nothing to add") << 12 << QS("exp(-200,5)+0") << QS("8,39375673336e-88");

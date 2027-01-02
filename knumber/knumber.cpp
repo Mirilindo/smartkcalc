@@ -540,11 +540,14 @@ void KNumber::simplify()
     }
 }
 
+// How many bits at the end of a rounded number can be wrong after a few calculations.
+static constexpr qint64 lastBits = 10;
+
 // The cube root of 5 is rounded, so its cube minus 5 is not 0 but what the rounding took away. A
-// result that is not clearly larger than the error of the two numbers has no right digit: it is 0.
+// result that is not clearly larger than the error of the two numbers has hardly any right digit: it
+// is 0.
 void KNumber::addOrSubtract(const KNumber &rhs, detail::KNumberBase *(detail::KNumberBase::*function)(detail::KNumberBase *))
 {
-    constexpr qint64 lastBits = 4;
     const bool hasTwoNumbers = !m_value->isZero() && !rhs.m_value->isZero() && type() != TypeComplex && rhs.type() != TypeComplex;
     const qint64 error = qMax(bits(), rhs.bits()) - (mpfr_get_default_prec() - lastBits);
 
@@ -898,7 +901,6 @@ void KNumber::removeResidue(const KNumber &argument, const KNumber &derivative)
     const auto size = [](const KNumber &part) {
         return part.m_value->isZero() ? -(qint64(1) << 60) : part.bits();
     };
-    constexpr qint64 lastBits = 10;
     const qint64 accuracy = mpfr_get_default_prec() - lastBits;
     const qint64 re = size(argument.realPart()) - accuracy;
     const qint64 im = size(argument.imaginaryPart()) - accuracy;
