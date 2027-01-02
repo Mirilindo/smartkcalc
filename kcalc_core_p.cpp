@@ -5,6 +5,8 @@
 
 #include "kcalc_core_p.h"
 
+#include <optional>
+
 KNumber CalcEngineP::deg2Rad(const KNumber &x)
 {
     return x * (KNumber::Pi() / KNumber(180));
@@ -120,30 +122,56 @@ KNumber CalcEngineP::execDivideP(const KNumber &leftOp, const KNumber &rightOp)
     return leftOp * KNumber(100) / rightOp;
 }
 
-// move a number into the interval [0,360) by adding multiples of 360
+// The sine is known exactly every 30 degrees: pi is rounded, and with it sin(150) would not be 1/2.
+// The cosine is the sine, 3 steps of 30 degrees further.
+static std::optional<KNumber> exactSine(const KNumber &angle, const KNumber &rightAngle, int shift)
+{
+    const KNumber steps = angle * KNumber(3) / rightAngle;
+    if (angle.type() == KNumber::TypeFloat || steps.type() != KNumber::TypeInteger) {
+        return std::nullopt;
+    }
+    const int step = (steps.toInt64() + 12 + shift) % 12;
+    const KNumber sign = step < 6 ? KNumber::One : KNumber::NegOne;
+    switch (step % 6) {
+    case 0:
+        return KNumber::Zero;
+    case 1:
+    case 5:
+        return sign / KNumber(2);
+    case 3:
+        return sign;
+    default:
+        return std::nullopt; // with the square root of 3
+    }
+}
+
+// And the tangent every 45 degrees. The others are left to the sine and the cosine.
+static std::optional<KNumber> exactTangent(const KNumber &angle, const KNumber &rightAngle)
+{
+    const KNumber steps = angle * KNumber(2) / rightAngle;
+    if (angle.type() == KNumber::TypeFloat || steps.type() != KNumber::TypeInteger || steps.toInt64() % 2 == 0) {
+        return std::nullopt;
+    }
+    return (steps.toInt64() + 8) % 4 == 1 ? KNumber::One : KNumber::NegOne;
+}
+
+// move a number into the interval (-360,360) by adding multiples of 360
+// A negative angle stays negative: a very small one would be lost in 360.
 KNumber CalcEngineP::moveIntoDegInterval(const KNumber &num)
 {
     if (num.isRemainderLost(KNumber(360))) {
         return KNumber::NaN; // the angle depends on the last digits
     }
-    KNumber tmpNum = num - (num / KNumber(360)).integerPart() * KNumber(360);
-    if (tmpNum.type() == KNumber::TypeInteger && tmpNum < KNumber::Zero) { // a very small angle would be lost
-        return tmpNum + KNumber(360);
-    }
-    return tmpNum;
+    return num - (num / KNumber(360)).integerPart() * KNumber(360);
 }
 
-// move a number into the interval [0,400) by adding multiples of 400
+// move a number into the interval (-400,400) by adding multiples of 400
 KNumber CalcEngineP::moveIntoGradInterval(const KNumber &num)
 {
     if (num.isRemainderLost(KNumber(400))) {
         return KNumber::NaN;
     }
-    KNumber tmpNum = num - (num / KNumber(400)).integerPart() * KNumber(400);
-    if (tmpNum.type() == KNumber::TypeInteger && tmpNum < KNumber::Zero) {
-        return tmpNum + KNumber(400);
-    }
-    return tmpNum;
+    return num - (num / KNumber(400)).integerPart() * KNumber(400);
 }
 
 KNumber CalcEngineP::arcCosDeg(const KNumber &input)
@@ -367,27 +395,11 @@ KNumber CalcEngineP::cosDeg(const KNumber &input)
         return KNumber::NaN;
     }
 
-    KNumber truncInput = moveIntoDegInterval(input);
-
-    if (truncInput.type() == KNumber::TypeInteger) {
-        KNumber mult = truncInput / KNumber(90);
-        if (mult.type() == KNumber::TypeInteger) {
-            if (mult == KNumber::Zero) {
-                return KNumber::One;
-            } else if (mult == KNumber::One) {
-                return KNumber::Zero;
-            } else if (mult == KNumber(2)) {
-                return KNumber::NegOne;
-            } else if (mult == KNumber(3)) {
-                return KNumber::Zero;
-            } else {
-                return KNumber::NaN;
-            }
-        }
+    const KNumber truncInput = moveIntoDegInterval(input);
+    if (const auto exact = exactSine(truncInput, KNumber(90), 3)) {
+        return *exact;
     }
-
-    truncInput = deg2Rad(truncInput);
-    return truncInput.cos();
+    return deg2Rad(truncInput).cos();
 }
 
 KNumber CalcEngineP::cosRad(const KNumber &input)
@@ -404,26 +416,12 @@ KNumber CalcEngineP::cosGrad(const KNumber &input)
     if (input.type() == KNumber::TypeError) {
         return KNumber::NaN;
     }
-    KNumber truncInput = moveIntoGradInterval(input);
-    if (truncInput.type() == KNumber::TypeInteger) {
-        KNumber mult = truncInput / KNumber(100);
-        if (mult.type() == KNumber::TypeInteger) {
-            if (mult == KNumber::Zero) {
-                return KNumber::One;
-            } else if (mult == KNumber::One) {
-                return KNumber::Zero;
-            } else if (mult == KNumber(2)) {
-                return KNumber::NegOne;
-            } else if (mult == KNumber(3)) {
-                return KNumber::Zero;
-            } else {
-                return KNumber::NaN;
-            }
-        }
-    }
-    truncInput = gra2Rad(truncInput);
 
-    return truncInput.cos();
+    const KNumber truncInput = moveIntoGradInterval(input);
+    if (const auto exact = exactSine(truncInput, KNumber(100), 3)) {
+        return *exact;
+    }
+    return gra2Rad(truncInput).cos();
 }
 
 KNumber CalcEngineP::cosHyp(const KNumber &input)
@@ -553,26 +551,11 @@ KNumber CalcEngineP::sinDeg(const KNumber &input)
         return KNumber::NaN;
     }
 
-    KNumber truncInput = moveIntoDegInterval(input);
-    if (truncInput.type() == KNumber::TypeInteger) {
-        KNumber mult = truncInput / KNumber(90);
-        if (mult.type() == KNumber::TypeInteger) {
-            if (mult == KNumber::Zero) {
-                return KNumber::Zero;
-            } else if (mult == KNumber::One) {
-                return KNumber::One;
-            } else if (mult == KNumber(2)) {
-                return KNumber::Zero;
-            } else if (mult == KNumber(3)) {
-                return KNumber::NegOne;
-            } else {
-                return KNumber::NaN;
-            }
-        }
+    const KNumber truncInput = moveIntoDegInterval(input);
+    if (const auto exact = exactSine(truncInput, KNumber(90), 0)) {
+        return *exact;
     }
-    truncInput = deg2Rad(truncInput);
-
-    return truncInput.sin();
+    return deg2Rad(truncInput).sin();
 }
 
 KNumber CalcEngineP::sinRad(const KNumber &input)
@@ -590,27 +573,11 @@ KNumber CalcEngineP::sinGrad(const KNumber &input)
         return KNumber::NaN;
     }
 
-    KNumber truncInput = moveIntoGradInterval(input);
-    if (truncInput.type() == KNumber::TypeInteger) {
-        KNumber mult = truncInput / KNumber(100);
-        if (mult.type() == KNumber::TypeInteger) {
-            if (mult == KNumber::Zero) {
-                return KNumber::Zero;
-            } else if (mult == KNumber::One) {
-                return KNumber::One;
-            } else if (mult == KNumber(2)) {
-                return KNumber::Zero;
-            } else if (mult == KNumber(3)) {
-                return KNumber::NegOne;
-            } else {
-                return KNumber::NaN;
-            }
-        }
+    const KNumber truncInput = moveIntoGradInterval(input);
+    if (const auto exact = exactSine(truncInput, KNumber(100), 0)) {
+        return *exact;
     }
-
-    truncInput = gra2Rad(truncInput);
-
-    return truncInput.sin();
+    return gra2Rad(truncInput).sin();
 }
 
 KNumber CalcEngineP::sinHyp(const KNumber &input)
@@ -711,6 +678,10 @@ KNumber CalcEngineP::tangensDeg(const KNumber &input)
         return KNumber::NaN;
     }
 
+    if (const auto exact = exactTangent(moveIntoDegInterval(input), KNumber(90))) {
+        return *exact;
+    }
+
     KNumber arg1 = sinDeg(input);
     KNumber arg2 = cosDeg(input);
 
@@ -733,6 +704,10 @@ KNumber CalcEngineP::tangensGrad(const KNumber &input)
 {
     if (input.type() == KNumber::TypeError) {
         return KNumber::NaN;
+    }
+
+    if (const auto exact = exactTangent(moveIntoGradInterval(input), KNumber(100))) {
+        return *exact;
     }
 
     KNumber arg1 = sinGrad(input);

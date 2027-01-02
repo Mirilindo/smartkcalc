@@ -2139,6 +2139,26 @@ private Q_SLOTS:
         QTest::newRow("sin(-450)") << deg << QS("sin(-450)") << QS("-1");
         QTest::newRow("sin(-300), gradians") << grad << QS("sin(-300)") << QS("1");
         QTest::newRow("tan(-90)") << deg << QS("tan(-90)") << QS("Math error");
+        // The values that are known exactly were rounded: tan(225) div 1 was 0.
+        QTest::newRow("tan(45)") << deg << QS("tan(45)-1") << QS("0");
+        QTest::newRow("tan(135)") << deg << QS("tan(135)+1") << QS("0");
+        QTest::newRow("tan(225)") << deg << QS("tan(225) div 1") << QS("1");
+        QTest::newRow("tan(-45)") << deg << QS("tan(-45)+1") << QS("0");
+        QTest::newRow("tan(-135)") << deg << QS("tan(-135)-1") << QS("0");
+        QTest::newRow("tan(405)") << deg << QS("tan(405)-1") << QS("0");
+        QTest::newRow("tan(180)") << deg << QS("tan(180)") << QS("0");
+        QTest::newRow("sin(150)") << deg << QS("sin(150)-1÷2") << QS("0");
+        QTest::newRow("sin(210)") << deg << QS("sin(210)+1÷2") << QS("0");
+        QTest::newRow("sin(-30), exact") << deg << QS("sin(-30)+1÷2") << QS("0");
+        QTest::newRow("cos(60)") << deg << QS("cos(60)*2 div 1") << QS("1");
+        QTest::newRow("cos(120)") << deg << QS("cos(120)+1÷2") << QS("0");
+        QTest::newRow("cos(-300)") << deg << QS("cos(-300)-1÷2") << QS("0");
+        QTest::newRow("division by 0") << deg << QS("1÷(tan(45)-1)") << QS("Math error");
+        QTest::newRow("sin(60)") << deg << QS("sin(60)") << QS("0,866025403784");
+        QTest::newRow("tan(50), gradians") << grad << QS("tan(50)-1") << QS("0");
+        QTest::newRow("cos(200/3), gradians") << grad << QS("cos(200÷3)-1÷2") << QS("0");
+        QTest::newRow("sin(-500/3), gradians") << grad << QS("sin(-500÷3)+1÷2") << QS("0");
+        QTest::newRow("sin(30), gradians") << grad << QS("sin(30)") << QS("0,45399049974");
         QTest::newRow("sin(-22.5)") << deg << QS("sin(-22,5)") << QS("-0,382683432365");
     }
     void testSmallNegativeAngles()
