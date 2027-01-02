@@ -2121,6 +2121,43 @@ private Q_SLOTS:
     }
 
     // Pi is rounded: its sine was -2,99476980972e-33, and its tangent the opposite.
+    // A negative angle had 360 added, where a very small one was lost: the sine was 0, or an error.
+    void testSmallNegativeAngles_data()
+    {
+        QTest::addColumn<QString>("unit");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        const QString deg = QS("degRadio"), grad = QS("gradRadio");
+        QTest::newRow("sin") << deg << QS("sin(-√(2)*1e-28)") << QS("-2,46826829898e-30");
+        QTest::newRow("sin, smaller") << deg << QS("sin(-√(2)*1e-40)") << QS("-2,46826829898e-42");
+        QTest::newRow("tan") << deg << QS("tan(-√(2)*1e-40)") << QS("-2,46826829898e-42");
+        QTest::newRow("cos") << deg << QS("cos(-√(2)*1e-40)") << QS("1");
+        QTest::newRow("sin, positive") << deg << QS("sin(√(2)*1e-40)") << QS("2,46826829898e-42");
+        QTest::newRow("sin, gradians") << grad << QS("sin(-√(2)*1e-40)") << QS("-2,22144146908e-42");
+        QTest::newRow("sin(-30)") << deg << QS("sin(-30)") << QS("-0,5");
+        QTest::newRow("sin(-90)") << deg << QS("sin(-90)") << QS("-1");
+        QTest::newRow("sin(-450)") << deg << QS("sin(-450)") << QS("-1");
+        QTest::newRow("sin(-300), gradians") << grad << QS("sin(-300)") << QS("1");
+        QTest::newRow("tan(-90)") << deg << QS("tan(-90)") << QS("Math error");
+        QTest::newRow("sin(-22.5)") << deg << QS("sin(-22,5)") << QS("-0,382683432365");
+    }
+    void testSmallNegativeAngles()
+    {
+        QFETCH(const QString, unit);
+        QFETCH(const QString, line);
+        QFETCH(const QString, expected);
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        m_calc->findChild<QAbstractButton *>(unit)->click();
+        input->reset(true);
+        input->insert(line);
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        const QString result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        m_calc->findChild<QAbstractButton *>(QS("degRadio"))->click();
+        input->reset(true);
+        QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
+    }
+
     void testSineOfPiIsZero_data()
     {
         QTest::addColumn<QString>("line");

@@ -127,7 +127,7 @@ KNumber CalcEngineP::moveIntoDegInterval(const KNumber &num)
         return KNumber::NaN; // the angle depends on the last digits
     }
     KNumber tmpNum = num - (num / KNumber(360)).integerPart() * KNumber(360);
-    if (tmpNum < KNumber::Zero) {
+    if (tmpNum.type() == KNumber::TypeInteger && tmpNum < KNumber::Zero) { // a very small angle would be lost
         return tmpNum + KNumber(360);
     }
     return tmpNum;
@@ -140,7 +140,7 @@ KNumber CalcEngineP::moveIntoGradInterval(const KNumber &num)
         return KNumber::NaN;
     }
     KNumber tmpNum = num - (num / KNumber(400)).integerPart() * KNumber(400);
-    if (tmpNum < KNumber::Zero) {
+    if (tmpNum.type() == KNumber::TypeInteger && tmpNum < KNumber::Zero) {
         return tmpNum + KNumber(400);
     }
     return tmpNum;
