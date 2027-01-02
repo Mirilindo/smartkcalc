@@ -540,19 +540,34 @@ void KNumber::simplify()
     }
 }
 
+// The cube root of 5 is rounded, so its cube minus 5 is not 0 but what the rounding took away. A
+// result that is not clearly larger than the error of the two numbers has no right digit: it is 0.
+void KNumber::addOrSubtract(const KNumber &rhs, detail::KNumberBase *(detail::KNumberBase::*function)(detail::KNumberBase *))
+{
+    constexpr qint64 lastBits = 4;
+    const bool hasTwoNumbers = !m_value->isZero() && !rhs.m_value->isZero() && type() != TypeComplex && rhs.type() != TypeComplex;
+    const qint64 error = qMax(bits(), rhs.bits()) - (mpfr_get_default_prec() - lastBits);
+
+    m_isRounded |= rhs.m_isRounded;
+    m_value = (m_value->*function)(rhs.m_value);
+    simplify();
+
+    if (hasTwoNumbers && type() == TypeFloat && bits() < error) {
+        const bool isRounded = m_isRounded;
+        *this = Zero;
+        m_isRounded = isRounded;
+    }
+}
+
 KNumber &KNumber::operator+=(const KNumber &rhs)
 {
-    m_isRounded |= rhs.m_isRounded;
-    m_value = m_value->add(rhs.m_value);
-    simplify();
+    addOrSubtract(rhs, &detail::KNumberBase::add);
     return *this;
 }
 
 KNumber &KNumber::operator-=(const KNumber &rhs)
 {
-    m_isRounded |= rhs.m_isRounded;
-    m_value = m_value->sub(rhs.m_value);
-    simplify();
+    addOrSubtract(rhs, &detail::KNumberBase::sub);
     return *this;
 }
 

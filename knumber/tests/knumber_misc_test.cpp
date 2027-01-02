@@ -52,6 +52,8 @@ private Q_SLOTS:
     void testKNumberSplitoffIntegerForFractionOutput_data();
     void testKNumberSplitoffIntegerForFractionOutput();
 
+    void testSubtractionResidue();
+
     void testKNumberRound_data();
     void testKNumberRound();
 
@@ -429,6 +431,27 @@ void KNumberMiscTest::testKNumberRound()
     KNumber result = KNumber(input);
 
     QCOMPARE(result.toQString(-1, numberOfDecimals), expectedResultToQString);
+}
+
+void KNumberMiscTest::testSubtractionResidue()
+{
+    KNumber::setDefaultFractionalInput(true);
+    KNumber::setDefaultFloatPrecision(32);
+
+    const KNumber five(5);
+    const KNumber root = five.cbrt();
+    const KNumber rounded = root * root * root;
+    QCOMPARE(rounded - five, KNumber::Zero);
+    QCOMPARE(-five + rounded, KNumber::Zero);
+
+    // Zero is not a large number next to a small one.
+    const KNumber small = KNumber(QStringLiteral("-200.5")).exp();
+    QCOMPARE(small.type(), KNumber::TypeFloat);
+    QCOMPARE(KNumber::Zero + small, small);
+    QCOMPARE(small + KNumber::Zero, small);
+    QCOMPARE(KNumber::Zero - small, -small);
+    QCOMPARE(small - KNumber::Zero, small);
+    QVERIFY(small - small * KNumber(QStringLiteral("0.999999")) > KNumber::Zero);
 }
 
 void KNumberMiscTest::cleanupTestCase()

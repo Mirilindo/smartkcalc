@@ -2355,6 +2355,34 @@ private Q_SLOTS:
         QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
     }
 
+    // What the rounding leaves is no result. A small number with right digits is one.
+    void testSubtractionResidues_data()
+    {
+        QTest::addColumn<int>("digits");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("cube of a cube root") << 12 << QS("∛(5)³-5") << QS("0");
+        QTest::newRow("square of a square root") << 12 << QS("√(5)²-5") << QS("0");
+        QTest::newRow("exp and ln") << 12 << QS("exp(ln(5))-5") << QS("0");
+        QTest::newRow("sum of logarithms") << 12 << QS("ln(2)+ln(3)-ln(6)") << QS("0");
+        QTest::newRow("tangent") << 12 << QS("tan(π÷4)-1") << QS("0");
+        QTest::newRow("written as an addition") << 12 << QS("-5+∛(5)³") << QS("0");
+        QTest::newRow("its inverse") << 12 << QS("1÷(∛(5)³-5)") << QS("Math error");
+        QTest::newRow("50 digits") << 50 << QS("∛(5)³-5") << QS("0");
+        QTest::newRow("200 digits") << 200 << QS("∛(7)³-7") << QS("0");
+        QTest::newRow("small, but right") << 12 << QS("1-tanh(20)") << QS("8,49670851058e-18");
+        QTest::newRow("small difference") << 12 << QS("√(5)+10^(-18)-√(5)") << QS("1e-18");
+        QTest::newRow("exact numbers") << 12 << QS("1+10^(-60)-1") << QS("1e-60");
+        QTest::newRow("nothing to subtract from") << 12 << QS("0-exp(-200,5)") << QS("-8,39375673336e-88");
+        QTest::newRow("nothing to add") << 12 << QS("exp(-200,5)+0") << QS("8,39375673336e-88");
+        QTest::newRow("two small numbers") << 12 << QS("exp(-200,5)-exp(-201,5)") << QS("5,30586619696e-88");
+    }
+
+    void testSubtractionResidues()
+    {
+        testMathematicalConstantsHaveEnoughDigits(); // the same way: in radians, with that many digits
+    }
+
     // They came from a list with less than 40 digits, and up to 200 can be displayed.
     void testMathematicalConstantsHaveEnoughDigits_data()
     {
