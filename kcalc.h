@@ -305,6 +305,7 @@ private:
 
     int m_angleMode{}; // angle modes for trigonometric values
     int m_baseMode;
+    int m_widthBeforeHex = 0;
 
     KCalcParser::ParsingResult m_ParsingResult = KCalcParser::ParsingResult::Empty;
     bool m_parsingFailure{};

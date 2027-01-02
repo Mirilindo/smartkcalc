@@ -1228,8 +1228,21 @@ void KCalculator::showHexDigits(bool shown)
     if (pbA->isHidden() != shown) {
         return;
     }
+    // A narrow window grows to hold them: it gets its width back, unless it was resized since.
+    const bool grown = !shown && m_widthBeforeHex < width() && width() == minimumWidth();
+    if (shown) {
+        m_widthBeforeHex = width();
+    }
     for (int i = 10; i < 16; ++i) {
         m_numButtonGroup->button(i)->setVisible(shown);
+    }
+    if (grown) {
+        for (QWidget *widget = leftPad; widget; widget = widget->parentWidget()) {
+            if (widget->layout()) {
+                widget->layout()->activate(); // from the pad up to the window, for its new minimum width
+            }
+        }
+        resize(m_widthBeforeHex, height());
     }
     forceResizeEvent(); // the size of the text depends on the width of the keys
 }

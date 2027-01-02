@@ -2929,6 +2929,61 @@ private Q_SLOTS:
         QVERIFY(level(geometry("pbCmp").bottom(), geometry("pbEE").bottom()));
     }
 
+    // A narrow window grows for A to F, and stayed like that in the other bases.
+    void testWindowWidthAfterHexadecimal_data()
+    {
+        QTest::addColumn<bool>("history");
+        QTest::newRow("alone") << false;
+        QTest::newRow("with the history") << true;
+    }
+
+    void testWindowWidthAfterHexadecimal()
+    {
+        QFETCH(const bool, history);
+        const auto key = [this](const char *name) {
+            return m_calc->findChild<QAbstractButton *>(QLatin1String(name));
+        };
+        const QSize before = m_calc->size();
+        const auto restore = qScopeGuard([&] {
+            key("decButton")->click();
+            QMetaObject::invokeMethod(m_calc.get(), "slotHistoryshow", Q_ARG(bool, false));
+            QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode");
+            m_calc->resize(before);
+        });
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetNumeralMode"));
+        key("decButton")->click();
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotHistoryshow", Q_ARG(bool, history)));
+        activate(m_calc.get());
+        m_calc->resize(1, 500);
+        QTRY_COMPARE(m_calc->width(), m_calc->minimumWidth());
+        const int narrowest = m_calc->width();
+
+        for (const int width : {narrowest, narrowest + 20}) {
+            for (const char *const base : {"octButton", "binButton", "decButton"}) {
+                m_calc->resize(width, 500);
+                QCoreApplication::processEvents();
+                key("hexButton")->click();
+                QTRY_VERIFY(m_calc->width() > narrowest + 20);
+                key(base)->click();
+                QTRY_COMPARE(m_calc->size(), QSize(width, 500));
+            }
+        }
+
+        // Not when there was room, nor when it was made larger since.
+        m_calc->resize(narrowest + 300, 500);
+        key("hexButton")->click();
+        key("decButton")->click();
+        QTest::qWait(50);
+        QCOMPARE(m_calc->width(), narrowest + 300);
+        m_calc->resize(narrowest, 500);
+        key("hexButton")->click();
+        QTRY_VERIFY(m_calc->width() > narrowest + 20);
+        m_calc->resize(narrowest + 250, 500);
+        key("decButton")->click();
+        QTest::qWait(50);
+        QCOMPARE(m_calc->width(), narrowest + 250);
+    }
+
     // A to F have the same size, and are only there in hexadecimal.
     void testHexDigits()
     {
