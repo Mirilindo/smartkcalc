@@ -65,7 +65,7 @@
     <description>
     </description>
   </constant>
-  <constant name="Stefan-Boltzmann Constant" symbol="σ" category="thermodynamics" value="5.670374419e-8">
+  <constant name="Stefan-Boltzmann Constant" symbol="σ" category="thermodynamics" value="5.67037441918443e-8">
     <description>
     </description>
   </constant>

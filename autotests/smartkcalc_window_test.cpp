@@ -2284,6 +2284,7 @@ private Q_SLOTS:
         QTest::newRow("Boltzmann Constant") << QS("k") << QS("1,380649e-23");
         QTest::newRow("Avogadro's Number") << QS("Nₐ") << QS("6,02214076e+23");
         QTest::newRow("Molar Gas Constant") << QS("R") << QS("8,31446261815");
+        QTest::newRow("Stefan-Boltzmann Constant") << QS("σ") << QS("5,67037441918e-08");
         QTest::newRow("Earth Acceleration") << QS("g") << QS("9,80665");
     }
 
