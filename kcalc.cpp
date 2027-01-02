@@ -775,6 +775,7 @@ void KCalculator::setupConstantsKeys()
     m_constButtons.append(pbC4);
     m_constButtons.append(pbC5);
     m_constButtons.append(pbC6);
+    m_constButtons.append(pbC7);
 
     pbC1->setButtonNumber(0);
     connect(this, &KCalculator::switchShowAccels, pbC1, &KCalcConstButton::slotSetAccelDisplayMode);
@@ -805,6 +806,11 @@ void KCalculator::setupConstantsKeys()
     connect(this, &KCalculator::switchShowAccels, pbC6, &KCalcConstButton::slotSetAccelDisplayMode);
     connect(this, &KCalculator::switchMode, pbC6, &KCalcConstButton::slotSetMode);
     connect(pbC6, &KCalcConstButton::constButtonClicked, this, &KCalculator::slotConstclicked);
+
+    pbC7->setButtonNumber(6);
+    connect(this, &KCalculator::switchShowAccels, pbC7, &KCalcConstButton::slotSetAccelDisplayMode);
+    connect(this, &KCalculator::switchMode, pbC7, &KCalcConstButton::slotSetMode);
+    connect(pbC7, &KCalcConstButton::constButtonClicked, this, &KCalculator::slotConstclicked);
 
     changeButtonNames();
 }
@@ -2148,6 +2154,10 @@ void KCalculator::showSettings()
         tmpMenu = new KCalcConstMenu(m_constants);
         connect(tmpMenu, &KCalcConstMenu::triggeredConstant, this, &KCalculator::slotChooseScientificConst5);
         m_constants->pushButton5->setMenu(tmpMenu);
+
+        tmpMenu = new KCalcConstMenu(m_constants);
+        connect(tmpMenu, &KCalcConstMenu::triggeredConstant, this, &KCalculator::slotChooseScientificConst6);
+        m_constants->pushButton6->setMenu(tmpMenu);
     }
 
     dialog->addPage(m_constants, i18n("Constants"), QStringLiteral("preferences-kcalc-constants"), i18n("Define Constants"));
@@ -2159,7 +2169,7 @@ void KCalculator::showSettings()
     dialog->show();
 }
 
-// these 6 slots are just a quick hack, instead of setting the
+// these 7 slots are just a quick hack, instead of setting the
 // TextEdit fields in the configuration dialog, we are setting the
 // Settingvalues themselves!!
 
@@ -2221,6 +2231,16 @@ void KCalculator::slotChooseScientificConst5(const ScienceConstant &chosenConst)
 {
     m_constants->kcfg_valueConstant5->setText(chosenConst.value);
     m_constants->kcfg_nameConstant5->setText(chosenConst.label);
+}
+
+//------------------------------------------------------------------------------
+// Name: slotChooseScientificConst6
+// Desc: updates constants value
+//------------------------------------------------------------------------------
+void KCalculator::slotChooseScientificConst6(const ScienceConstant &chosenConst)
+{
+    m_constants->kcfg_valueConstant6->setText(chosenConst.value);
+    m_constants->kcfg_nameConstant6->setText(chosenConst.label);
 }
 
 //------------------------------------------------------------------------------
@@ -2684,7 +2704,7 @@ void KCalculator::slotToggleForceScientificNotation()
 // Name: slotBitsetshow
 // Desc: This function is for setting the constant names configured in the
 //       kcalc settings menu. If the user doesn't enter a name for the
-//       constant C1 to C6 is used.
+//       constant C1 to C7 is used.
 //------------------------------------------------------------------------------
 void KCalculator::changeButtonNames()
 {

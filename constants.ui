@@ -139,7 +139,28 @@
      </property>
     </widget>
    </item>
-   <item row="6" >
+   <item row="6" column="0" >
+    <widget class="QLineEdit" name="kcfg_nameConstant6" >
+     <property name="maxLength" >
+      <number>6</number>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="1" >
+    <widget class="QLineEdit" name="kcfg_valueConstant6" >
+     <property name="maxLength" >
+      <number>500</number>
+     </property>
+    </widget>
+   </item>
+   <item row="6" column="2" >
+    <widget class="QPushButton" name="pushButton6" >
+     <property name="text" >
+      <string>Predefined</string>
+     </property>
+    </widget>
+   </item>
+   <item row="7" >
     <spacer>
      <property name="orientation" >
       <enum>Qt::Vertical</enum>

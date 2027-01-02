@@ -248,6 +248,7 @@ protected Q_SLOTS:
     void slotChooseScientificConst3(const ScienceConstant &);
     void slotChooseScientificConst4(const ScienceConstant &);
     void slotChooseScientificConst5(const ScienceConstant &);
+    void slotChooseScientificConst6(const ScienceConstant &);
 
     void slotBitsetChanged(qint64 value);
     void slotUpdateBitset(const KNumber &);

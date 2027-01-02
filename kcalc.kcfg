@@ -262,7 +262,7 @@
   <group name="UserConstants">
 	<entry name="nameConstant$(ConstIndex)" type="String" key="nameConstant$(ConstIndex)">
 	<label>Name of the user programmable constants.</label>
-	<parameter name="ConstIndex" type="Int" max="5"/>
+	<parameter name="ConstIndex" type="Int" max="6"/>
 	<code>
 		QString nameConstant0 = i18nc("Name of the user programmable constant", "C1");
 		QString nameConstant1 = i18nc("Name of the user programmable constant", "C2");
@@ -270,6 +270,7 @@
 		QString nameConstant3 = i18nc("Name of the user programmable constant", "C4");
 		QString nameConstant4 = i18nc("Name of the user programmable constant", "C5");
 		QString nameConstant5 = i18nc("Name of the user programmable constant", "C6");
+		QString nameConstant6 = i18nc("Name of the user programmable constant", "C7");
 	</code>
 	<default param="0" code="true">nameConstant0</default>
 	<default param="1" code="true">nameConstant1</default>
@@ -277,17 +278,19 @@
 	<default param="3" code="true">nameConstant3</default>
 	<default param="4" code="true">nameConstant4</default>
 	<default param="5" code="true">nameConstant5</default>
+	<default param="6" code="true">nameConstant6</default>
 	</entry>
 
 	<entry name="valueConstant$(ConstIndex)" type="String" key="valueConstant$(ConstIndex)">
 	<label>List of user programmable constants</label>
-	<parameter name="ConstIndex" type="Int" max="5"/>
+	<parameter name="ConstIndex" type="Int" max="6"/>
 	<default param="0">0</default>
 	<default param="1">0</default>
 	<default param="2">0</default>
 	<default param="3">0</default>
 	<default param="4">0</default>
 	<default param="5">0</default>
+	<default param="6">0</default>
 	</entry>
   </group>
 </kcfg>

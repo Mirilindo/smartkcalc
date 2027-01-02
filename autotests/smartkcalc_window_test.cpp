@@ -18,6 +18,7 @@
 #include "../kcalc_settings.h"
 
 #include <KAboutData>
+#include <KConfigDialog>
 #include <KLocalizedString>
 
 #include <QClipboard>
@@ -27,6 +28,7 @@
 #include <QLocale>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QStandardPaths>
@@ -1079,6 +1081,65 @@ private Q_SLOTS:
     }
 
     // The text of the display was stored, with its groups of digits: "Syntax error" once recalled.
+    void testSeventhConstant()
+    {
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        auto *const c6 = m_calc->findChild<QAbstractButton *>(QS("pbC6"));
+        auto *const c7 = m_calc->findChild<QAbstractButton *>(QS("pbC7"));
+        QVERIFY(c7);
+        const QString name = KCalcSettings::nameConstant(6);
+        const QString value = KCalcSettings::valueConstant(6);
+        const QString sixth = KCalcSettings::valueConstant(5);
+        const auto restore = qScopeGuard([&]() {
+            KCalcSettings::setNameConstant(6, name);
+            KCalcSettings::setValueConstant(6, value);
+            QMetaObject::invokeMethod(m_calc.get(), "slotConstantsShow", Q_ARG(bool, false));
+            input->reset(true);
+        });
+        QCOMPARE(name, QS("C7"));
+        QCOMPARE(value, QS("0"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotConstantsShow", Q_ARG(bool, true)));
+        QCoreApplication::processEvents();
+        QVERIFY(c7->isVisible());
+        QCOMPARE(c7->text(), QS("C7"));
+        QCOMPARE(c7->x(), c6->x());
+        QVERIFY(c7->y() > c6->geometry().bottom());
+        QCOMPARE(c7->styleSheet(), c6->styleSheet()); // the colour of its family
+
+        input->reset(true);
+        input->insert(QS("2×21"));
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        m_calc->findChild<QAbstractButton *>(QS("pbShift"))->click();
+        c7->click();
+        QCOMPARE(KCalcSettings::valueConstant(6), QS("42"));
+        QCOMPARE(KCalcSettings::valueConstant(5), sixth);
+        input->reset(true);
+        c7->click();
+        QCOMPARE(input->text(), QS("42"));
+
+        // Its line on the settings page.
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "showSettings"));
+        auto *const dialog = KConfigDialog::exists(QS("settings"));
+        QVERIFY(dialog);
+        const auto close = qScopeGuard([dialog]() {
+            delete dialog;
+        });
+        auto *const field = dialog->findChild<QLineEdit *>(QS("kcfg_valueConstant6"));
+        QVERIFY(field);
+        QCOMPARE(field->text(), QS("42"));
+        const QMenu *const predefined = dialog->findChild<QPushButton *>(QS("pushButton6"))->menu();
+        QVERIFY(predefined);
+        for (QAction *const constant : predefined->findChildren<QAction *>()) {
+            if (constant->data().isValid() && constant->text() == QS("Standard Atmosphere")) {
+                constant->trigger();
+            }
+        }
+        QCOMPARE(field->text(), QS("101325"));
+        QCOMPARE(dialog->findChild<QLineEdit *>(QS("kcfg_nameConstant6"))->text(), QS("atm"));
+        QVERIFY(dialog->findChild<QLineEdit *>(QS("kcfg_valueConstant5"))->text() != QS("101325"));
+    }
+
     void testConstantsKeepTheirValue_data()
     {
         QTest::addColumn<QString>("before"); // in C1

@@ -651,6 +651,22 @@
             </property>
            </widget>
           </item>
+          <item row="6" column="5">
+           <widget class="KCalcConstButton" name="pbC7">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="text">
+             <string>C7</string>
+            </property>
+            <property name="shortcut">
+             <string notr="true">Alt+7</string>
+            </property>
+           </widget>
+          </item>
           <item row="0" column="4">
            <widget class="KCalcButton" name="pbA">
             <property name="sizePolicy">
@@ -1791,6 +1807,7 @@
   <tabstop>pbC4</tabstop>
   <tabstop>pbC5</tabstop>
   <tabstop>pbC6</tabstop>
+  <tabstop>pbC7</tabstop>
   <tabstop>pbNData</tabstop>
   <tabstop>pbMean</tabstop>
   <tabstop>pbSd</tabstop>
