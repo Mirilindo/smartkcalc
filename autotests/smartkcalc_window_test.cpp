@@ -12,6 +12,7 @@
 
 #include "../kcalc.h"
 #include "../kcalc_bitset.h"
+#include "../kcalc_const_menu.h"
 #include "../kcalc_input_display.h"
 #include "../kcalc_number_format.h"
 #include "../kcalc_settings.h"
@@ -2263,6 +2264,50 @@ private Q_SLOTS:
         input->reset(true);
         KCalcSettings::setPrecision(before);
         QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "updateSettings"));
+        QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
+    }
+
+    // CODATA 2022, physics.nist.gov/constants. The menu writes the symbol, the value is used after.
+    void testPhysicalConstants_data()
+    {
+        QTest::addColumn<QString>("symbol");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("Fine-Structure Constant") << QS("α") << QS("0,0072973525643");
+        QTest::newRow("Permeability of Vacuum") << QS("μ₀") << QS("1,25663706127e-06");
+        QTest::newRow("Permittivity of Vacuum") << QS("ε₀") << QS("8,8541878188e-12");
+        QTest::newRow("Impedance of Vacuum") << QS("Z₀") << QS("376,730313412");
+        QTest::newRow("Atomic Mass Unit") << QS("mₐ") << QS("1,66053906892e-27");
+        QTest::newRow("Gravitational Constant") << QS("G") << QS("6,6743e-11");
+        QTest::newRow("Light Speed") << QS("c") << QS("299792458");
+        QTest::newRow("Planck's Constant") << QS("h") << QS("6,62607015e-34");
+        QTest::newRow("Elementary Charge") << QS("ᵉ") << QS("1,602176634e-19");
+        QTest::newRow("Boltzmann Constant") << QS("k") << QS("1,380649e-23");
+        QTest::newRow("Avogadro's Number") << QS("Nₐ") << QS("6,02214076e+23");
+        QTest::newRow("Molar Gas Constant") << QS("R") << QS("8,31446261815");
+        QTest::newRow("Earth Acceleration") << QS("g") << QS("9,80665");
+    }
+
+    void testPhysicalConstants()
+    {
+        QFETCH(const QString, symbol);
+        QFETCH(const QString, expected);
+        auto *const input = m_calc->findChild<KCalcInputDisplay *>(QS("input_display"));
+        QVERIFY(QMetaObject::invokeMethod(m_calc.get(), "slotSetScienceMode"));
+        input->reset(true);
+        const QList<QAction *> bar = m_calc->findChild<QMenuBar *>()->actions();
+        for (const QAction *const top : bar) {
+            auto *const menu = qobject_cast<KCalcConstMenu *>(top->menu());
+            for (QAction *const constant : menu ? menu->findChildren<QAction *>() : QList<QAction *>()) {
+                if (input->text().isEmpty() && constant->data().isValid()
+                    && constant->text().remove(QLatin1Char('&')) == QLatin1String(QTest::currentDataTag())) {
+                    constant->trigger();
+                }
+            }
+        }
+        QCOMPARE(input->text(), symbol);
+        m_calc->findChild<QAbstractButton *>(QS("pbEqual"))->click();
+        const QString result = m_calc->findChild<KCalcDisplay *>(QS("calc_display"))->text();
+        input->reset(true);
         QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
     }
 
