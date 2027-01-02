@@ -685,7 +685,7 @@ QString KNumber::toQString(int width, int precision) const
 
     if (auto const p = dynamic_cast<detail::KNumberInteger *>(m_value)) {
         if (width > 0) {
-            s = detail::KNumberFloat(p).toString(width);
+            s = detail::KNumberFloat::toString(detail::KNumberFraction(p).m_mpq, width);
         } else {
             s = m_value->toString(width);
         }

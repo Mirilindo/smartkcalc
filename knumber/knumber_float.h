@@ -47,6 +47,7 @@ private:
 
 public:
     QString toString(int precision) const override;
+    static QString toString(const mpq_t exact, int precision);
     quint64 toUint64() const override;
     qint64 toInt64() const override;
 

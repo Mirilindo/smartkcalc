@@ -2387,6 +2387,30 @@ private Q_SLOTS:
         testMathematicalConstantsHaveEnoughDigits(); // the same way: in radians, with that many digits
     }
 
+    // Exactly in the middle, a number is rounded up, like with fixed decimals. In binary it was often
+    // a little below.
+    void testMiddleIsRoundedUp_data()
+    {
+        QTest::addColumn<int>("digits");
+        QTest::addColumn<QString>("line");
+        QTest::addColumn<QString>("expected");
+        QTest::newRow("decimal") << 12 << QS("166,55³") << QS("4619914,21138");
+        QTest::newRow("negative") << 12 << QS("-166,55³") << QS("-4619914,21138");
+        QTest::newRow("even digit before") << 12 << QS("3364056224,155+0") << QS("3364056224,16");
+        QTest::newRow("exact in binary too") << 12 << QS("100000000000,5+0") << QS("100000000001");
+        QTest::newRow("integer") << 12 << QS("1234567890125+0") << QS("1,23456789013e+12");
+        QTest::newRow("20 digits") << 20 << QS("-685847195406135895,255+0") << QS("-685847195406135895,26");
+        QTest::newRow("below the middle") << 12 << QS("3364056224,15499+0") << QS("3364056224,15");
+        QTest::newRow("above the middle") << 12 << QS("3364056224,14501+0") << QS("3364056224,15");
+        QTest::newRow("no rounding") << 12 << QS("2,5×2,5") << QS("6,25");
+        QTest::newRow("carried over") << 12 << QS("999999999999,5+0") << QS("1e+12");
+    }
+
+    void testMiddleIsRoundedUp()
+    {
+        testMathematicalConstantsHaveEnoughDigits(); // the same way: in radians, with that many digits
+    }
+
     // A rounded number this large has no digit after the point: it becomes an integer, which kept
     // about 20 digits only.
     void testLargeRoundedNumbersKeepTheirDigits_data()

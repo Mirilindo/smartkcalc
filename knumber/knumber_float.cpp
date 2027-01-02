@@ -549,6 +549,27 @@ QString KNumberFloat::toString(int precision) const
     return QLatin1String(&buf[0]);
 }
 
+// Exactly in the middle, like 2.5 without decimals, a number is rounded up. In binary most of them
+// are a little above or below: this one is always a little above, too little to change a digit.
+QString KNumberFloat::toString(const mpq_t exact, int precision)
+{
+    mpfr_t value;
+    mpfr_init2(value, static_cast<mpfr_prec_t>(::ceil(precision * M_LN10 / M_LN2)) + 64);
+    mpfr_set_q(value, exact, MPFR_RNDA);
+    if (mpfr_sgn(value) > 0) {
+        mpfr_nextabove(value);
+    } else {
+        mpfr_nextbelow(value);
+    }
+
+    const auto size = static_cast<size_t>(mpfr_snprintf(nullptr, 0, "%.*Rg", precision, value) + 1);
+    QScopedArrayPointer<char> buf(new char[size]);
+    mpfr_snprintf(&buf[0], size, "%.*Rg", precision, value);
+    mpfr_clear(value);
+
+    return QLatin1String(&buf[0]);
+}
+
 bool KNumberFloat::isReal() const
 {
     return true;

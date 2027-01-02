@@ -714,7 +714,7 @@ QString KNumberFraction::toString(int precision) const
             return QLatin1String(&buf[0]);
         }
     } else {
-        return KNumberFloat(this).toString(precision);
+        return precision > 0 ? KNumberFloat::toString(m_mpq, precision) : KNumberFloat(this).toString(precision);
     }
 }
 
