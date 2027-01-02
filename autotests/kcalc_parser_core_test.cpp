@@ -180,6 +180,22 @@ void KCalcParserCoreTest::testParserCore_data()
     QTest::newRow("gamma, one") << QS("Γ(1)") << 10 << QS("1");
     QTest::newRow("gamma, decimals") << QS("Γ(0.5)") << 10 << QS("1.77245385091");
     QTest::newRow("gamma, negative decimals") << QS("Γ(-1.5)") << 10 << QS("2.36327180121");
+    // A very small complex number froze the window: as many digits as its exponent were used.
+    QTest::newRow("small complex, sine") << QS("sin((3+4i)*1e-99999)") << 10 << QS("5.23598775598e-100001+6.98131700798e-100001i");
+    QTest::newRow("small complex, cosine") << QS("cos((3+4i)*1e-99999)") << 10 << QS("1-3.65540903744e-200001i");
+    QTest::newRow("small complex, tangent") << QS("tan((3+4i)*1e-99999)") << 10 << QS("5.23598775598e-100001+6.98131700798e-100001i");
+    QTest::newRow("small complex, arc sine") << QS("asin((3+4i)*1e-99999)") << 10 << QS("1.71887338539e-99997+2.29183118052e-99997i");
+    QTest::newRow("small complex, arc tangent") << QS("atan((3+4i)*1e-99999)") << 10 << QS("1.71887338539e-99997+2.29183118052e-99997i");
+    QTest::newRow("small complex, sinh") << QS("sinh((3+4i)*1e-99999)") << 10 << QS("3e-99999+4e-99999i");
+    QTest::newRow("small complex, cosh") << QS("cosh((3+4i)*1e-99999)") << 10 << QS("1+1.2e-199997i");
+    QTest::newRow("small complex, tanh") << QS("tanh((3+4i)*1e-99999)") << 10 << QS("3e-99999+4e-99999i");
+    QTest::newRow("small complex, asinh") << QS("asinh((3+4i)*1e-99999)") << 10 << QS("3e-99999+4e-99999i");
+    QTest::newRow("small complex, atanh") << QS("atanh((3+4i)*1e-99999)") << 10 << QS("3e-99999+4e-99999i");
+    QTest::newRow("small complex, exp") << QS("exp((3+4i)*1e-99999)") << 10 << QS("1+4e-99999i");
+    QTest::newRow("small complex, power") << QS("2^((3+4i)*1e-99999)") << 10 << QS("1+2.77258872224e-99999i");
+    QTest::newRow("small complex, power of 0") << QS("0^((3+4i)*1e-99999)") << 10 << QS("0");
+    QTest::newRow("complex, not that small") << QS("sin((3+4i)*1e-3)") << 10 << QS("5.23598776635e-05+6.98131700408e-05i");
+    QTest::newRow("complex, one small part") << QS("sin(2+1e-999*i)") << 10 << QS("0.0348994967025+1.74426604457e-1001i");
     QTest::newRow("exp10 test") << QS("5⏨2") << 10 << QS("500");
     // What follows is part of the exponent, as it is with 10^ and exp(.
     QTest::newRow("exp10, square") << QS("⏨3²") << 10 << QS("1000000000");

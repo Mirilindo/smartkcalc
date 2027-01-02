@@ -30,6 +30,16 @@ KNumberBase *KNumberComplex::ensureIsValid()
     }
 }
 
+// MPC takes as many digits as the exponent of a very small number, and the window froze. The first
+// term of the series is enough there: the next one is beyond the precision.
+bool KNumberComplex::isTiny() const
+{
+    const auto isTinyPart = [](mpfr_srcptr part) {
+        return mpfr_zero_p(part) || mpfr_get_exp(part) < -precision;
+    };
+    return isTinyPart(mpc_realref(m_mpc)) && isTinyPart(mpc_imagref(m_mpc));
+}
+
 template<int F(mpc_ptr rop, mpc_srcptr op)>
 KNumberBase *KNumberComplex::execute_mpc_func()
 {
@@ -387,7 +397,7 @@ KNumberBase *KNumberComplex::factorial()
 
 KNumberBase *KNumberComplex::sin()
 {
-    return execute_mpc_func<::mpc_sin>();
+    return isTiny() ? this : execute_mpc_func<::mpc_sin>();
 }
 
 KNumberBase *KNumberComplex::floor()
@@ -404,17 +414,23 @@ KNumberBase *KNumberComplex::ceil()
 
 KNumberBase *KNumberComplex::cos()
 {
+    if (isTiny()) { // 1 - z²/2
+        mpfr_mul(mpc_imagref(m_mpc), mpc_realref(m_mpc), mpc_imagref(m_mpc), KNumberFloat::rounding_mode);
+        mpfr_neg(mpc_imagref(m_mpc), mpc_imagref(m_mpc), KNumberFloat::rounding_mode);
+        mpfr_set_ui(mpc_realref(m_mpc), 1, KNumberFloat::rounding_mode);
+        return this;
+    }
     return execute_mpc_func<::mpc_cos>();
 }
 
 KNumberBase *KNumberComplex::tan()
 {
-    return execute_mpc_func<::mpc_tan>();
+    return isTiny() ? this : execute_mpc_func<::mpc_tan>();
 }
 
 KNumberBase *KNumberComplex::asin()
 {
-    return execute_mpc_func<::mpc_asin>();
+    return isTiny() ? this : execute_mpc_func<::mpc_asin>();
 }
 
 KNumberBase *KNumberComplex::acos()
@@ -424,22 +440,27 @@ KNumberBase *KNumberComplex::acos()
 
 KNumberBase *KNumberComplex::atan()
 {
-    return execute_mpc_func<::mpc_atan>();
+    return isTiny() ? this : execute_mpc_func<::mpc_atan>();
 }
 
 KNumberBase *KNumberComplex::sinh()
 {
-    return execute_mpc_func<::mpc_sinh>();
+    return isTiny() ? this : execute_mpc_func<::mpc_sinh>();
 }
 
 KNumberBase *KNumberComplex::cosh()
 {
+    if (isTiny()) { // 1 + z²/2
+        mpfr_mul(mpc_imagref(m_mpc), mpc_realref(m_mpc), mpc_imagref(m_mpc), KNumberFloat::rounding_mode);
+        mpfr_set_ui(mpc_realref(m_mpc), 1, KNumberFloat::rounding_mode);
+        return this;
+    }
     return execute_mpc_func<::mpc_cosh>();
 }
 
 KNumberBase *KNumberComplex::tanh()
 {
-    return execute_mpc_func<::mpc_tanh>();
+    return isTiny() ? this : execute_mpc_func<::mpc_tanh>();
 }
 
 KNumberBase *KNumberComplex::tgamma()
@@ -453,7 +474,7 @@ KNumberBase *KNumberComplex::tgamma()
 
 KNumberBase *KNumberComplex::asinh()
 {
-    return execute_mpc_func<::mpc_asinh>();
+    return isTiny() ? this : execute_mpc_func<::mpc_asinh>();
 }
 
 KNumberBase *KNumberComplex::acosh()
@@ -463,7 +484,7 @@ KNumberBase *KNumberComplex::acosh()
 
 KNumberBase *KNumberComplex::atanh()
 {
-    return execute_mpc_func<::mpc_atanh>();
+    return isTiny() ? this : execute_mpc_func<::mpc_atanh>();
 }
 
 KNumberBase *KNumberComplex::pow(KNumberBase *rhs)
@@ -479,6 +500,12 @@ KNumberBase *KNumberComplex::pow(KNumberBase *rhs)
         mpc_pow_fr(m_mpc, m_mpc, f.m_mpfr, rounding_mode);
         return this;
     } else if (auto const p = dynamic_cast<KNumberComplex *>(rhs)) {
+        if (p->isTiny() && !isZero()) { // 1 + z ln(a)
+            mpc_log(m_mpc, m_mpc, rounding_mode);
+            mpc_mul(m_mpc, m_mpc, p->m_mpc, rounding_mode);
+            mpfr_set_ui(mpc_realref(m_mpc), 1, KNumberFloat::rounding_mode);
+            return this;
+        }
         return execute_mpc_func<::mpc_pow>(p->m_mpc);
     } else if (auto const p = dynamic_cast<KNumberError *>(rhs)) {
         mpfr_t norm;

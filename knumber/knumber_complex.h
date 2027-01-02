@@ -111,6 +111,7 @@ public:
 
 private:
     KNumberBase *ensureIsValid();
+    bool isTiny() const;
 
     template<int F(mpc_ptr rop, mpc_srcptr op)>
     KNumberBase *execute_mpc_func();

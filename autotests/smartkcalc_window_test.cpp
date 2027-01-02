@@ -2120,7 +2120,6 @@ private Q_SLOTS:
         input->reset(true);
     }
 
-    // Pi is rounded: its sine was -2,99476980972e-33, and its tangent the opposite.
     // A negative angle had 360 added, where a very small one was lost: the sine was 0, or an error.
     void testSmallNegativeAngles_data()
     {
@@ -2178,6 +2177,7 @@ private Q_SLOTS:
         QCOMPARE(KCalcNumberFormatter::stripGrouping(result).remove(QChar(0x202f)), expected);
     }
 
+    // Pi is rounded: its sine was -2,99476980972e-33, and its tangent the opposite.
     void testSineOfPiIsZero_data()
     {
         QTest::addColumn<QString>("line");
