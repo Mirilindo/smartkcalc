@@ -482,6 +482,10 @@ void KCalcInputDisplay::undoCalculation()
         return now.contains(inNumber) && before.startsWith(now) && before.first(qMin(now.length() + 1, before.length())).contains(inNumber);
     };
 
+    if (isUndoAvailable()) {
+        m_undoneTexts << text();
+    }
+
     m_reformatting = true;
     do {
         QLineEdit::undo();
@@ -492,14 +496,16 @@ void KCalcInputDisplay::undoCalculation()
 
 //------------------------------------------------------------------------------
 // Name: redoCalculation
-// Desc: see undoCalculation()
+// Desc: goes back through the lines that undoCalculation() left
 //------------------------------------------------------------------------------
 void KCalcInputDisplay::redoCalculation()
 {
+    const QString target = m_undoneTexts.isEmpty() ? QString() : m_undoneTexts.takeLast();
+
     m_reformatting = true;
     do {
         QLineEdit::redo();
-    } while (isRedoAvailable() && (text().isEmpty() || text() != groupedText()));
+    } while (isRedoAvailable() && text() != target);
     m_reformatting = false;
     QLineEdit::deselect();
 }

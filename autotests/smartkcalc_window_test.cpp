@@ -2089,17 +2089,27 @@ private Q_SLOTS:
             press(Qt::ControlModifier);
             QCOMPARE(input->text(), expected);
         }
-        for (int i = 0; i < typed.length() && input->text() != line; ++i) {
-            const QString before = input->text();
+        QStringList redone = undone; // the same steps, the other way
+        std::reverse(redone.begin(), redone.end());
+        for (const QString &expected : redone + QStringList{line}) {
             press(Qt::ControlModifier | Qt::ShiftModifier);
-            QVERIFY(input->text().length() > before.length());
-            QCOMPARE(KCalcNumberFormatter::groupDecimalExpression(input->text()), input->text());
+            QCOMPARE(input->text(), expected);
         }
+        press(Qt::ControlModifier | Qt::ShiftModifier); // nothing left
         QCOMPARE(input->text(), line);
 
         press(Qt::ControlModifier);
         QTest::keyClicks(input, QS("7")); // goes on where it was
         QCOMPARE(KCalcNumberFormatter::stripGrouping(input->text()), KCalcNumberFormatter::stripGrouping(undone.value(0)) + QS("7"));
+        const QString other = input->text();
+        press(Qt::ControlModifier | Qt::ShiftModifier); // what was undone before the 7 is lost
+        QCOMPARE(input->text(), other);
+        QTest::keyClicks(input, QS("8888"));
+        const QString longer = input->text();
+        press(Qt::ControlModifier);
+        QVERIFY(input->text() != longer);
+        press(Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(input->text(), longer);
 
         input->reset(true);
         input->insert(QS("1234+5"));

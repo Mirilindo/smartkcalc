@@ -74,6 +74,7 @@ private:
     bool m_hasResult;
     int m_numberBase = 10;
     bool m_reformatting = false;
+    QStringList m_undoneTexts; // what each undo left, for redo to go back to it
     QList<KCalcExactNumber> m_exactNumbers;
     QString m_trackedText; // what their positions refer to: the text, without the digit grouping
     QString m_insertedNumber; // only while insertExactNumber() is at work
